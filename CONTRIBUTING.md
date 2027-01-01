@@ -30,7 +30,6 @@
 | [docs](docs) | Развёртывание, эксплуатация и архитектура |
 | [1c](1c) | Исходники обработок и общий код BSL |
 | [go-proxy](go-proxy) | Go-прокси, агент и их тесты |
-| [onec_mcp_toolkit_proxy](onec_mcp_toolkit_proxy) | Python-прокси |
 | [native_components](native_components) | Нативные компоненты и упаковка RDP-комплекта |
 | [tests](tests) | Проверки проекта и инструкции для стендов |
 | [openspec](openspec) | Спецификации, рабочие планы и архив изменений |

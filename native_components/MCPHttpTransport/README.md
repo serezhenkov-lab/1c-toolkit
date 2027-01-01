@@ -1,6 +1,6 @@
 # MCPHttpTransport — 1C Native API Component
 
-C++ HTTP-сервер для загрузки внутрь процесса 1С:Предприятие. Принимает MCP Streamable HTTP и REST запросы напрямую, без Python-прокси.
+C++ HTTP-сервер для загрузки внутрь процесса 1С:Предприятие. Принимает MCP Streamable HTTP и REST запросы напрямую в процессе 1С.
 
 ## Требования
 
