@@ -1,10 +1,12 @@
-# 1C MCP Toolkit
+# Справочник HTTP и REST для 1C Toolkit
 
 Инструкции по работе с основной формой относятся к [обработке 26.D31.Y30](./build/MCPToolkit__26_D31_Y30.epf?raw=true).
 
 В Toolkit 26.D31.Y30 доступен режим **Канал RDP** для системного mstsc x64 без перенаправления дисков. [Установка GoProxy, плагина и EPF](native_components/MCPRdpPlugin/distribution/README.md). Ниже описаны HTTP-режимы Toolkit.
 
 Для обновления агента возьмите [мастер](native_components/MCPRdpPlugin/distribution/AGENT_SETUP.md) из того же архива Standard. Обработку в открытых базах откройте заново из папки Terminal. При несовпадении базы и канала используйте [инструкцию по перепривязке](openspec/changes/archive/2026-12-31-sbros-kanala-s-pereprivyazkoy/tasks/TASK-116/evidence/operator.md).
+
+Для новой установки с прокси используйте [комплект Toolkit-proxy](README.md). Сценарий с Python-прокси сохранён ниже для существующих установок HTTP long polling.
 
 ### Обзор
 
@@ -49,7 +51,7 @@ HTTP-сервер запускается **прямо внутри обрабо�
 
 **Преимущества:** нет зависимостей от Python, Docker или отдельного сервера. Достаточно только обработки `.epf`.
 
-#### Режим 2: Прокси (Python-сервер)
+#### Режим 2: прежний Python-прокси по HTTP
 
 Обработка 1С подключается к Python прокси-серверу через HTTP long polling. Прокси-сервер обслуживает AI-агентов через MCP и REST API.
 
@@ -179,7 +181,7 @@ python -m onec_mcp_toolkit_proxy
   /F "<путь-к-файловой-базе>" `
   /N "<пользователь-1С>" `
   /P "<пароль-1С>" `
-  /Execute "<путь-к-MCP_Toolkit.epf>" `
+  /Execute "<путь-к-Toolkit-mcp.epf>" `
   /C "startup;<параметры>"
 ```
 
@@ -189,7 +191,7 @@ python -m onec_mcp_toolkit_proxy
 1cv8.exe ENTERPRISE `
   /F "G:\1C\1C_DB\Документооборот_3.0_Демо" `
   /N "Администратор" `
-  /Execute "D:\MCP_Toolkit.epf" `
+  /Execute "D:\Toolkit-mcp.epf" `
   /C "startup;mode=embedded;port=6003"
 ```
 
@@ -199,7 +201,7 @@ python -m onec_mcp_toolkit_proxy
 1cv8.exe ENTERPRISE `
   /F "G:\1C\1C_DB\Документооборот_3.0_Демо" `
   /N "Администратор" `
-  /Execute "D:\MCP_Toolkit.epf" `
+  /Execute "D:\Toolkit-mcp.epf" `
   /C "startup;mode=proxy;url=http://localhost:6003;channel=default"
 ```
 
@@ -210,7 +212,7 @@ python -m onec_mcp_toolkit_proxy
   /F "G:\1C\1C_DB\Документооборот_3.0_Демо" `
   /N "Белугин М.А. (руководитель отдела производства)" `
   /P "12345678" `
-  /Execute "D:\MCP_Toolkit.epf" `
+  /Execute "D:\Toolkit-mcp.epf" `
   /C "startup;mode=embedded;port=6004;auth=password;pwd=12345678"
 ```
 
@@ -222,7 +224,7 @@ python -m onec_mcp_toolkit_proxy
 1cv8.exe ENTERPRISE `
   /F "G:\1C\1C_DB\Документооборот_3.0_Демо" `
   /WA `
-  /Execute "D:\MCP_Toolkit.epf" `
+  /Execute "D:\Toolkit-mcp.epf" `
   /C "startup;mode=embedded;port=6006;auth=windows"
 ```
 

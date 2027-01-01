@@ -9,11 +9,11 @@ cd /d "%~f1" || exit /b 1
 if not defined VSCMD_VER call "%ProgramFiles(x86)%\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 if errorlevel 1 exit /b 1
 if /I "%~2"=="native" (
-    if exist toolkit-proxy.exe exit /b 2
-    cl /nologo /std:c++17 /EHsc /O2 /MT /W4 /WX %variant% "%src%tests\lifecycle.cpp" /Fe:toolkit-proxy.exe ole32.lib || exit /b 1
+    if exist Toolkit-proxy.exe exit /b 2
+    cl /nologo /std:c++17 /EHsc /O2 /MT /W4 /WX %variant% "%src%tests\lifecycle.cpp" /Fe:Toolkit-proxy.exe ole32.lib || exit /b 1
 )
-if not exist toolkit-proxy.exe exit /b 2
-powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $hash=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes('toolkit-proxy.exe'))).Replace('-',''); if ($hash.Length -ne 64) {exit 1}; [IO.File]::WriteAllText('proxy_hash.h', ('constexpr char proxyHash[]='+[char]34+$hash+[char]34+';'))" || exit /b 1
+if not exist Toolkit-proxy.exe exit /b 2
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $hash=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes('Toolkit-proxy.exe'))).Replace('-',''); if ($hash.Length -ne 64) {exit 1}; [IO.File]::WriteAllText('proxy_hash.h', ('constexpr char proxyHash[]='+[char]34+$hash+[char]34+';'))" || exit /b 1
 set "testPipe="
 if /I "%~2"=="test" set "testPipe=/DTOOLKIT_ISOLATED_TEST_PIPE"
 if /I "%~2"=="native" set "testPipe=/DTOOLKIT_NATIVE_TEST_PIPE"

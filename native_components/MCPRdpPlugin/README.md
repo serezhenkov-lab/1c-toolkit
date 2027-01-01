@@ -9,12 +9,12 @@
 ```powershell
 New-Item -ItemType Directory -Force .local\rdp066 | Out-Null
 Push-Location go-proxy
-go build -o ..\.local\rdp066\toolkit-proxy.exe .
+go build -o ..\.local\rdp066\Toolkit-proxy.exe .
 Pop-Location
 .\native_components\MCPRdpPlugin\build.cmd .local\rdp066
 ```
 
-Собирать DLL после окончательной сборки EXE. В неё включается SHA-256 конкретного файла `toolkit-proxy.exe`. Изменение EXE, включая подписание, требует новой сборки DLL. При несовпадении версии подключение отклоняется. Установку и регистрацию плагина скрипт сборки не выполняет.
+Собирать DLL после окончательной сборки EXE. В неё включается SHA-256 конкретного файла `Toolkit-proxy.exe`. Изменение EXE, включая подписание, требует новой сборки DLL. При несовпадении версии подключение отклоняется. Установку и регистрацию плагина скрипт сборки не выполняет.
 
 ## Отдельный комплект Dev
 
@@ -25,8 +25,8 @@ Pop-Location
 ```powershell
 $out = New-Item -ItemType Directory .local\dev-kit
 Push-Location go-proxy
-go build -trimpath -tags=toolkit_dev -o "$out\toolkit-proxy.exe" .
-go build -trimpath -tags=toolkit_dev -o "$out\toolkit-agent.exe" ./cmd/toolkit-agent
+go build -trimpath -tags=toolkit_dev -o "$out\Toolkit-proxy.exe" .
+go build -trimpath -tags=toolkit_dev -o "$out\Toolkit-agent.exe" ./cmd/toolkit-agent
 Pop-Location
 .\native_components\MCPRdpPlugin\build.cmd "$out" dev
 cmake -S native_components/MCPHttpTransport -B "$out\transport" -A x64 -DTOOLKIT_DEV=ON
@@ -35,7 +35,7 @@ Copy-Item 1c\MCPToolkit "$out\source" -Recurse
 Copy-Item "$out\transport\Release\MCPHttpTransport.dll" "$out\source\MCPToolkit\Templates\MCPHttpTransport\Ext\Template.bin"
 ```
 
-Соберите EPF из копии `source` в отдельной тестовой базе и выгрузите полученный файл обратно в `dump`. Сверьте SHA-256 выгруженного Template.bin с DLL. Для упаковки передайте в package.py каталог пары, EPF и каталог выгрузки, добавив `--dev --agent "$out\toolkit-agent.exe" --out "$out"`. Установку и возврат описывает [инструкция Dev](distribution/DEV.md). Тест DLL с имитатором запускается через `test.cmd .local\test-dev all dev` из корня с полным путём к скрипту. Нужен новый выходной каталог.
+Соберите EPF из копии `source` в отдельной тестовой базе и выгрузите полученный файл обратно в `dump`. Сверьте SHA-256 выгруженного Template.bin с DLL. Для упаковки передайте в package.py каталог пары, EPF и каталог выгрузки, добавив `--dev --agent "$out\Toolkit-agent.exe" --out "$out"`. Установку и возврат описывает [инструкция Dev](distribution/DEV.md). Тест DLL с имитатором запускается через `test.cmd .local\test-dev all dev` из корня с полным путём к скрипту. Нужен новый выходной каталог.
 
 ## Установочный комплект
 
@@ -45,7 +45,7 @@ Copy-Item "$out\transport\Release\MCPHttpTransport.dll" "$out\source\MCPToolkit\
 python native_components/MCPRdpPlugin/distribution/package.py .local/rdp066 build/MCPToolkit__26_D23_J28.epf .local/release68/dump
 ```
 
-Скрипт сверяет версию из модуля выгрузки с именем EPF, архитектуру трёх бинарных файлов и хеш EXE внутри DLL. В build создаются ZIP и его SHA-256. Внутри только установщики, программы, образец конфигурации, лицензии, инструкция и контрольные суммы. Идентификатор каталога включает версию Toolkit и первые 16 знаков SHA-256 от последовательности EXE, DLL и EPF.
+Скрипт читает версию из модуля выгрузки, проверяет архитектуру бинарных файлов и отпечаток EXE внутри DLL. В build создаются ZIP и его SHA-256. Внутри только установщики, программы, образец конфигурации, лицензии, инструкция и контрольные суммы. Идентификатор каталога включает версию Toolkit и первые 16 знаков SHA-256 от признака формата комплекта и его бинарных файлов. Старый и новый форматы устанавливаются в разные каталоги даже при одинаковых бинарных файлах.
 
 Для проверки двух распакованных комплектов в отдельном профиле используйте [Test-Setup.ps1](distribution/Test-Setup.ps1) с параметрами `-Previous <папка>`, `-Current <папка>`, `-Side PC` либо `-Side Terminal`. Вариант PC действительно меняет тестовую регистрацию в HKCU. Запускайте при свободном имени 1CMCPToolkitDVC-Stand и отсутствии другого плагина Toolkit. Сценарий без `-KeepCurrent` снимает регистрацию и удаляет обе версии программ.
 

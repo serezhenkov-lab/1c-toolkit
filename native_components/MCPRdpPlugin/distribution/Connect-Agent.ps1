@@ -52,7 +52,7 @@ function Write-Settings([string]$Path,[string]$Text) {
 }
 function Set-Computer {
     if(!$Folder){throw 'Укажите папку обмена открытыми сертификатами'}
-    $bin="$InstallRoot\Agent\toolkit-agent.exe"
+    $bin="$InstallRoot\Agent\Toolkit-agent.exe"
     $meta=Get-Content -LiteralPath "$InstallRoot\installation.json" -Raw -Encoding UTF8|ConvertFrom-Json
     $package=$meta.release_update
     if($package.archive -cnotmatch '^Toolkit-RDP-\d{2}\.[A-Z]\d{2}\.[A-Z]\d{2}-[0-9a-f]{16}-win-x64\.zip$'){throw 'Нужен штатный комплект'}
@@ -64,9 +64,7 @@ function Set-Computer {
     try {
         $reader=[IO.StreamReader]::new($kit.GetEntry('SHA256SUMS').Open())
         try{$lines=$reader.ReadToEnd() -split '\r?\n'}finally{$reader.Dispose()}
-        $epf=$meta.epf_update.versioned_file
-        if($epf -cnotmatch '^MCPToolkit__\d{2}_[A-Z]\d{2}_[A-Z]\d{2}\.epf$'){throw 'Неверная версия EPF'}
-        foreach($pair in @(@('Agent/toolkit-agent.exe',$bin),@('Agent/Setup.ps1',"$InstallRoot\Agent\Setup.ps1"),@("Terminal/$epf","$InstallRoot\MCP_Toolkit.epf"),@('PC/toolkit-proxy.exe',"$InstallRoot\toolkit-proxy.exe"))){
+        foreach($pair in @(@('Agent/Toolkit-agent.exe',$bin),@('Agent/Setup.ps1',"$InstallRoot\Agent\Setup.ps1"),@('Terminal/Toolkit-mcp.epf',"$InstallRoot\Toolkit-mcp.epf"),@('PC/Toolkit-proxy.exe',"$InstallRoot\Toolkit-proxy.exe"))){
             if($lines -notcontains ((Get-Digest $pair[1])+'  '+$pair[0])){throw "Несовместимый файл $($pair[0])"}
         }
     }finally{$kit.Dispose()}
@@ -76,10 +74,10 @@ function Set-Computer {
     if($Action -eq 'Prepare'){
         if($Target -and $Target -cnotmatch '^[0-9a-f]{64}$'){throw 'Неверный идентификатор базы'}
         $null=New-Item -ItemType Directory -Path $Folder
-        foreach($name in 'Setup.ps1','toolkit-agent.exe'){[IO.File]::Copy("$InstallRoot\Agent\$name","$Folder\$name")}
-        [IO.File]::Copy("$InstallRoot\MCP_Toolkit.epf","$Folder\Toolkit.epf")
+        foreach($name in 'Setup.ps1','Toolkit-agent.exe'){[IO.File]::Copy("$InstallRoot\Agent\$name","$Folder\$name")}
+        [IO.File]::Copy("$InstallRoot\Toolkit-mcp.epf","$Folder\Toolkit-mcp.epf")
 
-        $invite=@{certificate=$cert;target=$Target;kit=$package.kit;agent=(Get-Digest $bin);setup=(Get-Digest "$Folder\Setup.ps1");epf=(Get-Digest "$Folder\Toolkit.epf")}
+        $invite=@{certificate=$cert;target=$Target;kit=$package.kit;agent=(Get-Digest $bin);setup=(Get-Digest "$Folder\Setup.ps1");epf=(Get-Digest "$Folder\Toolkit-mcp.epf")}
         [IO.File]::WriteAllText("$Folder\invitation.json",($invite|ConvertTo-Json))
         $script=[IO.File]::ReadAllText($PSCommandPath).Replace('__INVITE_'+'SHA256__',(Get-Digest "$Folder\invitation.json"))
         [IO.File]::WriteAllText("$Folder\Connect-Agent.ps1",$script,[Text.UTF8Encoding]::new($true))
@@ -127,8 +125,8 @@ function Set-Terminal {
     $invitation="$PSScriptRoot\invitation.json"
     if((Get-Digest $invitation) -cne '__INVITE_SHA256__'){throw 'Запустите сценарий из подготовленного комплекта'}
     $inv=Get-Content -LiteralPath $invitation -Raw -Encoding UTF8|ConvertFrom-Json
-    $bin="$PSScriptRoot\toolkit-agent.exe"
-    if((Get-Digest $bin) -ne $inv.agent -or (Get-Digest "$PSScriptRoot\Setup.ps1") -ne $inv.setup -or (Get-Digest "$PSScriptRoot\Toolkit.epf") -ne $inv.epf){throw 'Комплект изменён'}
+    $bin="$PSScriptRoot\Toolkit-agent.exe"
+    if((Get-Digest $bin) -ne $inv.agent -or (Get-Digest "$PSScriptRoot\Setup.ps1") -ne $inv.setup -or (Get-Digest "$PSScriptRoot\Toolkit-mcp.epf") -ne $inv.epf){throw 'Комплект изменён'}
     $dir="$env:LOCALAPPDATA\1C-MCP-Toolkit-RDP-Agent"
     $policy="$dir\policy.json"
     $fp=Get-PublicID $inv.certificate
@@ -167,7 +165,7 @@ function Set-Terminal {
     if((Read-Host 'Сверьте полный отпечаток с ПК и базу. Для согласия введите последние 8 знаков отпечатка ПК') -ne $fp.Substring(56)){throw 'Отменено'}
     $installed=& "$PSScriptRoot\Setup.ps1" Install
     if(!$installed.Installed -or $installed.Side -ne 'Agent' -or $installed.Version -cne $inv.kit){throw 'Проверьте установку агента'}
-    $bin="$($installed.Directory)\toolkit-agent.exe"
+    $bin="$($installed.Directory)\Toolkit-agent.exe"
     if((Get-Digest $bin) -ne $inv.agent){throw 'Установленная копия отличается'}
     $null=& $bin -check
     if($LASTEXITCODE){throw 'Проверьте незавершённые операции'}
@@ -177,8 +175,8 @@ function Set-Terminal {
     $roots=New-Exchange "$env:LOCALAPPDATA\Toolkit-Exchange"
     $trusted="$env:LOCALAPPDATA\1C-MCP-Toolkit\RDP\Trusted\$($installed.Version)"
     $null=[IO.Directory]::CreateDirectory($trusted)
-    $epf="$trusted\Toolkit.epf"
-    if(!(Test-Path -LiteralPath $epf)){[IO.File]::Copy("$PSScriptRoot\Toolkit.epf",$epf)}
+    $epf="$trusted\Toolkit-mcp.epf"
+    if(!(Test-Path -LiteralPath $epf)){[IO.File]::Copy("$PSScriptRoot\Toolkit-mcp.epf",$epf)}
     if((Get-Digest $epf) -ne $inv.epf){throw 'Обработка отличается от комплекта'}
     $settings=@{access_mode='standard';allow=@(Get-StandardAccess);roots=$roots;launch=@{test_only=$true;targets=@($db.target);platforms=@($platform);toolkit=@{path=$epf;sha256=$inv.epf}}}
     $sample="$($roots.send)\agent-check.xml"

@@ -41,9 +41,9 @@ class PackageTests(unittest.TestCase):
         dll = self.dump/"MCPToolkit/Templates/MCPHttpTransport/Ext/Template.bin"
         dll.parent.mkdir(parents=True)
         dll.write_bytes(pe())
-        self.proxy = self.pair/"toolkit-proxy.exe"
+        self.proxy = self.pair/"Toolkit-proxy.exe"
         self.plugin = self.pair/"MCPRdpPlugin.dll"
-        self.agent = self.pair/"toolkit-agent.exe"
+        self.agent = self.pair/"Toolkit-agent.exe"
         self.proxy.write_bytes(pe(b"path\ttoolkit-proxy\n1c-toolkit/agent-1 MCPI\2\0\0\0"))
         self.agent.write_bytes(pe(b"path\ttoolkit-proxy/cmd/toolkit-agent\n1c-toolkit/agent-1"))
         self.plugin.write_bytes(pe(kit.digest(self.proxy.read_bytes()).upper().encode()
@@ -63,7 +63,10 @@ class PackageTests(unittest.TestCase):
                              hashlib.sha256(path.read_bytes()).hexdigest())
             with ZipFile(path) as archive:
                 manifest = json.loads(archive.read("manifest.json"))
-                self.assertEqual("Agent/toolkit-agent.exe" in archive.namelist(), enabled)
+                self.assertEqual(manifest["format"], 2)
+                self.assertIn("PC/Toolkit-proxy.exe", archive.namelist())
+                self.assertIn("Terminal/Toolkit-mcp.epf", archive.namelist())
+                self.assertEqual("Agent/Toolkit-agent.exe" in archive.namelist(), enabled)
                 self.assertEqual("Agent/Setup.ps1" in archive.namelist(), enabled)
                 self.assertEqual("Connect-Agent.ps1" in archive.namelist(), enabled)
                 self.assertEqual("CONNECT.md" in archive.namelist(), enabled)

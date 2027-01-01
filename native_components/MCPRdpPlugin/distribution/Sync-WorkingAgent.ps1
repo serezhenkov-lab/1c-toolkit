@@ -44,7 +44,6 @@ if ($kit -cnotmatch '^[0-9]{2}\.[A-Z][0-9]{2}\.[A-Z][0-9]{2}-[a-f0-9]{16}$' -or
     $release.archive -cne "Toolkit-RDP-$kit-win-x64.zip") { throw 'Expected the installed standard RDP kit' }
 $archive = Join-Path $BuildDirectory $release.archive
 $target = Join-Path $root 'Agent'
-$names = @('Setup.ps1','toolkit-agent.exe')
 $stage = Join-Path $root ('.agent-' + [guid]::NewGuid().ToString('N'))
 $backup = $null
 $created = $false
@@ -70,8 +69,29 @@ try {
         $manifest = (Read-KitText $zip 'manifest.json') | ConvertFrom-Json
         if ($manifest.release -cne $kit -or $manifest.rdp_environment -cne 'standard' -or
             $manifest.epf_version -cne $installed.active_proxy.version) { throw 'Wrong kit version or environment' }
-        $epf = 'Terminal/MCPToolkit__' + $manifest.epf_version.Replace('.','_') + '.epf'
-        Assert-Digest (Join-Path $root 'toolkit-proxy.exe') $manifest.sha256.'PC/toolkit-proxy.exe'
+        $manifestFormat = $manifest.PSObject.Properties['format']
+        $format = if ($manifestFormat) { $manifestFormat.Value } else { 1 }
+        switch ($format) {
+            1 {
+                $epf = 'Terminal/MCPToolkit__' + $manifest.epf_version.Replace('.','_') + '.epf'
+                $portableEpf = 'MCP_Toolkit.epf'
+                $proxyName = 'toolkit-proxy.exe'
+                $agentName = 'toolkit-agent.exe'
+                $versionedPrefix = 'MCPToolkit__'
+            }
+            2 {
+                $epf = 'Terminal/Toolkit-mcp.epf'
+                $portableEpf = 'Toolkit-mcp.epf'
+                $proxyName = 'Toolkit-proxy.exe'
+                $agentName = 'Toolkit-agent.exe'
+                $versionedPrefix = 'Toolkit-mcp__'
+            }
+            default { throw 'Unsupported kit format' }
+        }
+        $names = @('Setup.ps1',$agentName)
+        $proxyKey = "PC/$proxyName"
+        $agentKey = "Agent/$agentName"
+        Assert-Digest (Join-Path $root $proxyName) $manifest.sha256.$proxyKey
         if ($PreserveInstalledEpf) {
             # A separately installed EPF must be the same recorded upgrade
             # before and after this proxy update. Verify both versions on disk.
@@ -81,18 +101,19 @@ try {
                 $current.active_proxy.version -cne $manifest.epf_version -or $version -ceq $manifest.epf_version) {
                 throw 'Unexpected EPF upgrade'
             }
-            $file = 'MCPToolkit__' + $version.Replace('.','_') + '.epf'
+            $file = $versionedPrefix + $version.Replace('.','_') + '.epf'
             foreach ($meta in $current,$installed) {
                 if ($meta.epf_update.version -cne $version -or $meta.epf_update.versioned_file -cne $file -or
                     $meta.epf_sha256 -ne $current.epf_sha256 -or $meta.epf_update.previous_sha256 -ne $manifest.sha256.$epf) {
                     throw 'Existing EPF upgrade differs'
                 }
             }
-            Assert-Digest (Join-Path $root ([IO.Path]::GetFileName($epf))) $manifest.sha256.$epf
+            $baseFile = $versionedPrefix + $manifest.epf_version.Replace('.','_') + '.epf'
+            Assert-Digest (Join-Path $root $baseFile) $manifest.sha256.$epf
             Assert-Digest (Join-Path $root $file) $current.epf_sha256
-            Assert-Digest (Join-Path $root 'MCP_Toolkit.epf') $current.epf_sha256
+            Assert-Digest (Join-Path $root $portableEpf) $current.epf_sha256
         } else {
-            Assert-Digest (Join-Path $root 'MCP_Toolkit.epf') $manifest.sha256.$epf
+            Assert-Digest (Join-Path $root $portableEpf) $manifest.sha256.$epf
         }
         $checks = (Read-KitText $zip 'SHA256SUMS') -split '\r?\n'
         $entries = @($zip.Entries | Where-Object { $_.FullName -like 'Agent/*' -and $_.Name })
@@ -102,7 +123,7 @@ try {
             if ($lines.Count -ne 1 -or !$zip.GetEntry("Agent/$name")) { throw "Missing or ambiguous Agent/$name" }
             $hashes[$name] = $lines[0].Split(' ')[0]
         }
-        if ($hashes['toolkit-agent.exe'] -ne $manifest.sha256.'Agent/toolkit-agent.exe') { throw 'Agent hash mismatch' }
+        if ($hashes[$agentName] -ne $manifest.sha256.$agentKey) { throw 'Agent hash mismatch' }
         if (Test-Path -LiteralPath $target) {
             Assert-RegularPath $target $true
             $current = @(Get-ChildItem -LiteralPath $target -Force)
@@ -111,7 +132,7 @@ try {
                 if ($item.Name -notin $names) { throw "Extra file in Agent: $($item.Name)" }
             }
             if ($current.Count -eq $names.Count -and !@($current | Where-Object {
-                (Get-FileHash -LiteralPath $_.FullName).Hash -ne $hashes[$_.Name]
+                $_.Name -cnotin $names -or (Get-FileHash -LiteralPath $_.FullName).Hash -ne $hashes[$_.Name]
             }).Count) {
                 Publish-InstallationRecord
                 return [pscustomobject]@{ Kit=$kit; Directory=$target; Changed=$false; Backup=$null }

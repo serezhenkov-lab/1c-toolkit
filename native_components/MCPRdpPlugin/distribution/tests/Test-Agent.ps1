@@ -41,7 +41,7 @@ foreach ($i in 1,2) {
         throw 'Expected one shortcut in the stand'
     }
     $link=(New-Object -ComObject WScript.Shell).CreateShortcut($linkPath)
-    if ($link.TargetPath -ne (Join-Path $initial.Directory 'toolkit-agent.exe') -or
+    if ($link.TargetPath -ne (Join-Path $initial.Directory 'Toolkit-agent.exe') -or
         $link.WorkingDirectory -ne $initial.Directory -or $link.Arguments -cne '--tray' -or $link.WindowStyle -ne 1) {
         throw 'Unexpected shortcut target, directory, arguments or visibility'
     }
