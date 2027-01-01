@@ -99,7 +99,7 @@
 
 Агент → MCP по HTTP :6004
                  ↕
-           Toolkit-proxy
+           Toolkit-proxy (Go)
                  ↕
          Каталог обмена ←── диски RDP ──→ Внешняя обработка 1С
                                                   ↕
@@ -115,41 +115,35 @@
 Подробный протокол, запуск из исходников и ограничения:
 **[FILE_TRANSPORT.md](FILE_TRANSPORT.md)**.
 
-Для установки через [1c-harness](https://github.com/serezhenkov-lab/1c-harness)
-используйте его [инструкцию интеграции](https://github.com/serezhenkov-lab/1c-harness/blob/main/integrations/mcp/1c-mcp-toolkit/README.md).
-При установке через Harness прокси, EPF и каталог обмена размещаются
-в `C:\1C\tools\ai\mcp\1c-mcp-toolkit`.
-
-Пример `config.json` установленного комплекта:
+Этот пример использует Toolkit-proxy на компьютере разработчика. Поместите `config.json` рядом с EXE, например в `C:\1C\Toolkit`.
 
 ```json
 {
   "port": 6004,
-  "channels": ["1629166-ca", "1629166-catest"]
+  "channels": ["dev-test"]
 }
 ```
 
-Запуск установленного прокси:
+Запустите прокси с этой конфигурацией.
 
 ```powershell
-& C:\1C\tools\ai\mcp\1c-mcp-toolkit\run.ps1
+& C:\1C\Toolkit\Toolkit-proxy.exe -config C:\1C\Toolkit\config.json
 ```
 
 Для тестовой базы в обработке выберите режим **«Файловый прокси»**, Channel ID
-`1629166-catest` и каталог обмена:
+`dev-test` и каталог обмена:
 
 ```text
-\\tsclient\C\1C\tools\ai\mcp\1c-mcp-toolkit\exchange
+\\tsclient\C\1C\Toolkit\exchange
 ```
 
 MCP проекта подключается к:
 
 ```text
-http://127.0.0.1:6004/mcp?channel=1629166-catest
+http://127.0.0.1:6004/mcp?channel=dev-test
 ```
 
-Для файлового канала используйте [EPF этой ветки](./build/MCPToolkit__26_D31_Y30.epf).
-При установке через harness готовая обработка находится в рабочем каталоге рядом с `run.ps1`.
+Для файлового канала используйте EPF из выбранного выпуска Toolkit. Если рабочее место уже настроено через 1c-harness, сверяйте пути и способ запуска по [инструкции интеграции](https://github.com/serezhenkov-lab/1c-harness/blob/main/integrations/mcp/1c-mcp-toolkit/README.md).
 
 ## Проверки и границы применения
 
