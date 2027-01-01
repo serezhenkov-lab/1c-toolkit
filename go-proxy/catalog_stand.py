@@ -190,25 +190,11 @@ async def run(args, *, verify=None):
                 stack.callback(stop, proxy)
                 await ready(debug_port, proxy)
         else:
-            if args.route in ('python', 'python-file'):
-                env = dict(os.environ, RESPONSE_FORMAT='json', PORT=str(port), TIMEOUT='12')
-                for key in ('FILE_BRIDGE_ROOT', 'FILE_BRIDGE_CHANNELS', 'OPERATION_JOURNAL_DIR', 'PYTHONPATH'):
-                    env.pop(key, None)
-                env['OPERATION_JOURNAL_DIR'] = str(folder / 'journal')
-                if args.route == 'python-file':
-                    env.update(FILE_BRIDGE_ROOT=str(folder / 'exchange'), FILE_BRIDGE_CHANNELS=channel)
-                    address = 'file://' + env['FILE_BRIDGE_ROOT']
-                log = stack.enter_context((folder / 'python.log').open('wb'))
-                proxy = subprocess.Popen([
-                    sys.executable, '-B', '-m', 'uvicorn', 'onec_mcp_toolkit_proxy.server:app',
-                    '--host', '127.0.0.1', '--port', str(port), '--http', 'h11',
-                ], env=env, cwd=args.python_root, stdout=log, stderr=log, creationflags=subprocess.CREATE_NO_WINDOW)
-            else:
-                cfg = folder / 'config.json'
-                cfg.write_text(json.dumps(dict(port=port, channels=[], auto_register=True)))
-                proxy = start_proxy(folder, cfg, args.exe.resolve(strict=True), False)
-                if args.route == 'file':
-                    address = 'file://' + str(folder / 'exchange')
+            cfg = folder / 'config.json'
+            cfg.write_text(json.dumps(dict(port=port, channels=[], auto_register=True)))
+            proxy = start_proxy(folder, cfg, args.exe.resolve(strict=True), False)
+            if args.route == 'file':
+                address = 'file://' + str(folder / 'exchange')
             stack.callback(stop, proxy)
             endpoint += '?channel=' + channel
             await ready(port, proxy)
@@ -232,8 +218,6 @@ async def run(args, *, verify=None):
                 else:
                     raise TimeoutError('Embedded health ' + str(response.status_code)
                                        + ': ' + response.text[:80])
-        else:
-            await asyncio.sleep(6)
         if verify is not None:
             return await verify(endpoint, child.pid)
         results = []
@@ -268,12 +252,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stand', type=Path)
     parser.add_argument('epf', type=Path)
-    parser.add_argument('route', choices=('embedded', 'embedded-debug', 'http', 'file', 'python', 'python-file'))
+    parser.add_argument('route', choices=('embedded', 'embedded-debug', 'http', 'file'))
     parser.add_argument('--exe', type=Path)
-    parser.add_argument('--python-root', type=Path, default=ROOT)
     parser.add_argument('--reads', action='store_true', help='Check form reads on the isolated demo fixture')
     parser.add_argument('--probe', action='store_true')
     parser.add_argument('--legacy-debug', action='store_true', help='Expect a pre-profile component or proxy')
     parser.add_argument('--legacy-sse', action='store_true', help='Earlier form or component without SSE debug routing')
     parser.add_argument('--baseline', type=Path, help='Compare with an earlier normal run directory')
-    asyncio.run(run(parser.parse_args()))
+    args = parser.parse_args()
+    if args.route != 'embedded' and not args.exe:
+        parser.error('--exe is required for routes that use Toolkit-proxy')
+    asyncio.run(run(args))

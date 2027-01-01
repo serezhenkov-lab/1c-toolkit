@@ -11,7 +11,9 @@ from mcp.client.streamable_http import streamablehttp_client
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from onec_mcp_toolkit_proxy.approval_control import SET_APPROVAL_MODE_SCHEMA
+from toolkit_support.catalog import schema_for
+
+SET_APPROVAL_MODE_SCHEMA = schema_for("set_approval_mode")
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("phase", choices=("before-restart", "after-restart"))

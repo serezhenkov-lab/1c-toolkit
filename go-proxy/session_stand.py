@@ -70,33 +70,6 @@ def discard_launch_files(work):
                 file.unlink()
 
 
-def serve_python_test_proxy():
-    """Instrument the existing queue in this disposable child only."""
-    import uvicorn
-    from onec_mcp_toolkit_proxy.command_queue import channel_command_queue as queue
-
-    event_file = Path(os.environ["LOCALAPPDATA"]) / "dispatch.log"
-    take, finish = queue.get_next_command, queue.set_result
-
-    async def on_dispatch(*args, **kwargs):
-        command = await take(*args, **kwargs)
-        if command is not None:
-            with event_file.open("a", encoding="utf-8") as events:
-                print(command.id, command.tool, file=events)
-        return command
-
-    async def on_result(command_id, result):
-        accepted = await finish(command_id, result)
-        if accepted:
-            with event_file.open("a", encoding="utf-8") as events:
-                print(command_id, "received", file=events)
-        return accepted
-
-    queue.get_next_command = on_dispatch
-    queue.set_result = on_result
-    uvicorn.run("onec_mcp_toolkit_proxy.server:app", host="127.0.0.1", port=int(os.environ["PORT"]), http="h11")
-
-
 async def check_embedded(port, job):
     """Check the listener belongs to this test job before each new MCP session."""
     import httpx
@@ -136,7 +109,7 @@ async def run(args):
         raise ValueError("Only isolated artifacts under .local")
     work = Path(tempfile.mkdtemp(dir=local, prefix="catalog-session-"))
     embedded = args.route == "embedded"
-    product = "EPF" if embedded else "Python" if args.python else "GoProxy"
+    product = "EPF" if embedded else "GoProxy"
     print(work.name, product, args.route, "SSE" if args.sse else "Streamable HTTP", flush=True)
     for name in ("qa1", "qa2"):
         (work / name).mkdir()
@@ -190,16 +163,7 @@ async def run(args):
             proxy_env = env.copy()
             proxy_command = [exe, "-config", cfg, "-exchange", work / "exchange",
                              "-journal-copy", work / "journal/operations.sqlite3"]
-            if args.python:
-                for key in ("FILE_BRIDGE_ROOT", "FILE_BRIDGE_CHANNELS", "PYTHONPATH"):
-                    proxy_env.pop(key, None)
-                proxy_env.update(RESPONSE_FORMAT="json", PORT=str(port), TIMEOUT="12",
-                                 OPERATION_JOURNAL_DIR=str(work / "journal"))
-                if args.route == "file":
-                    proxy_env.update(FILE_BRIDGE_ROOT=str(work / "exchange"), FILE_BRIDGE_CHANNELS=channel)
-                proxy_command = [sys.executable, "-B", "-c", "import sys; sys.path.insert(0, 'go-proxy'); "
-                                 "from session_stand import serve_python_test_proxy; serve_python_test_proxy()"]
-            proxy = subprocess.Popen(proxy_command, cwd=ROOT if args.python else work, env=proxy_env,
+            proxy = subprocess.Popen(proxy_command, cwd=work, env=proxy_env,
                                      creationflags=subprocess.CREATE_NO_WINDOW,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             stack.callback(stop, proxy)
@@ -235,7 +199,7 @@ async def run(args):
             body = json.loads(reply.content[0].text)
             payload = reply.structuredContent or body
             out = payload.get("result", payload)
-            if not args.python and not embedded:
+            if not embedded:
                 assert reply.structuredContent and out == body, name
             if not out.get("success"):
                 # Keep diagnostic messages containing paths or launch data private.
@@ -263,24 +227,16 @@ async def run(args):
                             assert {"restart_1c_session", "close_1c_session", "execute_query"} <= published
                         else:
                             state = await command(client, "get_channel_status")
-                            registered = (state.get("registration") in ("legacy", "configured") if args.python else
-                                          state.get("session_count") == 1 and state.get("database_id"))
+                            registered = state.get("session_count") == 1 and state.get("database_id")
                             if not registered or state.get("transport") != args.route:
                                 await asyncio.sleep(1)
                                 continue
                             assert state["channel"] == channel
-                            if args.python:
-                                # Legacy Python has no database ID. The dedicated proxy,
-                                # fresh channel and Windows job identify the test instance.
-                                await asyncio.sleep(5)
-                                published = {tool.name for tool in (await client.list_tools()).tools}
-                                assert {"restart_1c_session", "close_1c_session", "execute_query"} <= published
-                            else:
-                                if database is None:
-                                    database = state["database_id"]
-                                assert database == state["database_id"]
-                                await asyncio.sleep(2)
-                                assert_catalog((await client.list_tools()).tools, args.route)
+                            if database is None:
+                                database = state["database_id"]
+                            assert database == state["database_id"]
+                            await asyncio.sleep(2)
+                            assert_catalog((await client.list_tools()).tools, args.route)
                         live = job_clients(job)
                         assert len(live) == 1 and (live == [child.pid]) == (phase == "restart")
                         if embedded:
@@ -324,13 +280,6 @@ async def run(args):
             print("PASS: two confirmed embedded controls and two queries, no proxy counters", flush=True)
             return
         expected = ["execute_query", "restart_1c_session", "execute_query", "close_1c_session"]
-        if args.python:
-            events = [line.split() for line in (work / "dispatch.log").read_text(encoding="utf-8").splitlines()]
-            assert len(events) == 8 and len({row[0] for row in events}) == 4
-            for (issued, tool), (ack, status), name in zip(events[::2], events[1::2], expected, strict=True):
-                assert tool == name and issued == ack and status == "received"
-            print("PASS: four distinct Python jobs with one dispatch and one result each", flush=True)
-            return
         history = work / f"1C-MCP-Toolkit-monitor-{port}" / "calls.sqlite3"
         with closing(sqlite3.connect(history.as_uri() + "?mode=ro", uri=True)) as db:
             records = [json.loads(x[0]) for x in db.execute("SELECT record FROM calls WHERE tool IN "
@@ -345,9 +294,7 @@ async def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("route", choices=("http", "file", "embedded"))
-    proxy_kind = parser.add_mutually_exclusive_group()
-    proxy_kind.add_argument("--exe", type=Path)
-    proxy_kind.add_argument("--python", action="store_true")
+    parser.add_argument("--exe", type=Path)
     artifact = parser.add_mutually_exclusive_group(required=True)
     artifact.add_argument("--epf", type=Path)
     artifact.add_argument("--harness-build", nargs=2, type=Path, metavar=("EPF_BUILD_PS1", "SOURCE_XML"),
@@ -360,6 +307,6 @@ if __name__ == "__main__":
         parser.error("--project-smoke requires the embedded route")
     if args.harness_build and not args.project_smoke:
         parser.error("--harness-build requires --project-smoke")
-    if bool(args.python or args.exe) != (args.route != "embedded"):
-        parser.error("Use --python or --exe only with http or file")
+    if bool(args.exe) != (args.route != "embedded"):
+        parser.error("Use --exe with http or file only")
     asyncio.run(run(args))

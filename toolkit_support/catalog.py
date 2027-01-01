@@ -26,7 +26,7 @@ def read_catalog(path=Path(__file__).with_name('catalog.json')):
 
 
 def public_schema(entry):
-    """Keep the three-field contract of the legacy Python schema exports."""
+    """Return the fields published by the tool catalog."""
     return {key: entry[key] for key in ('name', 'description', 'inputSchema')}
 
 

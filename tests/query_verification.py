@@ -6,7 +6,7 @@ baseline. This helper does not fetch data or retry a query.
 from decimal import Decimal
 import json
 
-from onec_mcp_toolkit_proxy.query_comparison import normalize_query_result, compare_query_results
+from toolkit_support.query_comparison import normalize_query_result, compare_query_results
 
 
 def verify_document_response(response_text, *, contract, baseline, context):

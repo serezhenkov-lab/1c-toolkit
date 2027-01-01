@@ -23,7 +23,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from onec_mcp_toolkit_proxy.catalog import _unique_fields, read_catalog
+from toolkit_support.catalog import _unique_fields, read_catalog
 
 
 # Independent expectations for a form with all application functions enabled.
@@ -39,21 +39,17 @@ MEASURE = {'debug_measure_' + op for op in 'start stop results clear list pin de
 OPERATIONS = {'execute_code_operation', 'get_operation'}
 LOOKUP = 'get_operation_by_request_id'
 STATUS = 'get_channel_status'
-ROUTES = ('http', 'http-debug', 'file', 'file-debug', 'file-debug-dynamic', 'python', 'embedded', 'embedded-debug',
+ROUTES = ('http', 'http-debug', 'file', 'file-debug', 'file-debug-dynamic', 'embedded', 'embedded-debug',
           'embedded-debug-legacy', 'embedded-debug-legacy-sse', 'dvc-controls', 'dvc-debug', 'dvc-debug-no-store',
-          'dvc', 'dvc-reads', 'dvc-legacy', 'python-http-debug', 'python-file-debug',
-          'go-host', 'python-host', 'server-object', 'python-file')
+          'dvc', 'dvc-reads', 'dvc-legacy',
+          'go-host', 'server-object')
 PROTOCOLS = ('streamablehttp_client', 'sse_client')
-FILE_DEBUG = ('file-debug', 'file-debug-dynamic', 'python-file-debug')
+FILE_DEBUG = ('file-debug', 'file-debug-dynamic')
 EMPTY = {'type': 'object', 'properties': {}, 'additionalProperties': False}
 
 
 def expected(route, protocol, before):
-    if route in ('python-http-debug', 'python-file-debug'):
-        # A dedicated Python endpoint forwards this channel to Go. The
-        # legacy Python handler has a different authorization contract.
-        return expected(route.removeprefix('python-'), protocol, before)
-    if route in ('go-host', 'python-host', 'server-object'):
+    if route in ('go-host', 'server-object'):
         server = READS - {'get_screenshot'} | {'execute_code', 'execute_query', 'get_metadata'}
         return server - {'get_bsl_syntax_help'} if route == 'server-object' else server
     if route.startswith('dvc'):
@@ -78,8 +74,6 @@ def expected(route, protocol, before):
             return base
         return base | DEBUG if legacy else base | DEBUG | MEASURE
     base = FORM | OPERATIONS
-    if route in ('python', 'python-file') and before:
-        return base
     base |= {STATUS, 'list_channels'}
     if not before:
         base.add(LOOKUP)
@@ -91,11 +85,8 @@ def expected(route, protocol, before):
 def reference(route):
     # Reuse the published contracts for the current release only. Old
     # captures serve as independent evidence, not a generated baseline.
-    if route in ('python-http-debug', 'python-file-debug'):
-        return reference(route.removeprefix('python-'))
-    folder = 'onec_mcp_toolkit_proxy' if route.startswith('python') else 'go-proxy'
-    schemas = {row['name']: row['inputSchema'] for row in read_catalog(ROOT / folder / 'catalog.json')}
-    if route in ('go-host', 'python-host', 'server-object'):
+    schemas = {row['name']: row['inputSchema'] for row in read_catalog(ROOT / 'go-proxy/catalog.json')}
+    if route in ('go-host', 'server-object'):
         schemas['execute_code']['properties']['execution_context']['enum'] = ['server']
     key = schemas['execute_code_operation']['properties']['request_id']
     schemas[LOOKUP] = dict(EMPTY, properties={'request_id': key}, required=['request_id'])
@@ -202,8 +193,6 @@ def compare(actual, before, file_endpoints=()):
                     observations.append('dvc-reads — форма с form_reads_v1 без direct_code_v1 публикует код только через операцию')
                 if route == 'dvc-legacy':
                     observations.append('dvc-legacy — без form_reads_v1 доступны прежние шесть имён и локальный list_channels')
-    if 'python' in actual and 'python-file' in actual:
-        check('python ↔ python-file', profiles['python'][PROTOCOLS[0]], profiles['python-file'][PROTOCOLS[0]])
     # Check each debug schema against the first peer offering the tool.
     # A missing HTTP snapshot must not suppress a file ↔ DVC comparison.
     debug_baselines = {}
@@ -230,8 +219,7 @@ def compare(actual, before, file_endpoints=()):
             if route != peer:
                 check(peer + ' ↔ ' + route, {name: schema}, {name: current})
     for peer, route in [('http-debug', 'http'), ('http-debug', 'file-debug'),
-                        ('http-debug', 'file-debug-dynamic'), ('http-debug', 'python-http-debug'),
-                        ('file-debug', 'file-debug-dynamic'), ('file-debug', 'python-file-debug'),
+                        ('http-debug', 'file-debug-dynamic'), ('file-debug', 'file-debug-dynamic'),
                         ('dvc-controls', 'dvc-debug'),
                         ('dvc-controls', 'dvc-debug-no-store')]:
         if peer in actual and route in actual:
@@ -295,10 +283,10 @@ def markdown(report):
                 yield row(name, values)
         yield ''
 
-    yield from section('Форма', ('http', 'file', 'dvc-controls', 'dvc', 'embedded', 'python', 'python-file'))
+    yield from section('Форма', ('http', 'file', 'dvc-controls', 'dvc', 'embedded'))
     yield from section('Отладка и замеры', ('http-debug', 'file-debug', 'file-debug-dynamic', 'embedded-debug',
-                                             'dvc-debug', 'dvc-debug-no-store', 'python-http-debug', 'python-file-debug'))
-    yield from section('Серверный исполнитель', ('go-host', 'python-host', 'server-object'))
+                                             'dvc-debug', 'dvc-debug-no-store'))
+    yield from section('Серверный исполнитель', ('go-host', 'server-object'))
     yield from section('Смешанные версии', ('dvc-legacy', 'dvc-reads', 'embedded-debug-legacy-sse', 'embedded-debug-legacy'))
     yield from section('Исходные снимки', (key for key in profiles if key.startswith('before/')))
     for key, title in (('differences', 'Различия схем и условий'), ('errors', 'Ошибки проверки')):

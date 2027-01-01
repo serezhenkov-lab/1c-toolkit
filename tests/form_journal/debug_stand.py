@@ -3,7 +3,6 @@ import argparse
 import asyncio
 import json
 import os
-import secrets
 import socket
 import subprocess
 import sys
@@ -241,21 +240,11 @@ async def run(args):
                     raise TimeoutError('Registration')
         owned_listener(go, proxy)
         await asyncio.sleep(3)
-        if args.route.startswith('python'):
-            from python_debug_stand import exercise
-            py_port, key = free_port(), secrets.token_hex(32)
-            binding = {CHANNEL: dict(port=go, database_id=database, key_sha256=__import__('hashlib').sha256(key.encode()).hexdigest())}
-            py = spawn('python', [sys.executable, '-m', 'onec_mcp_toolkit_proxy'], extra={
-                'PORT': str(py_port), 'PYTHONPATH': str(ROOT), 'LOG_LEVEL': 'INFO', 'DEBUG': '0',
-                'TOOLKIT_GO_DEBUG_CHANNELS': json.dumps(binding)})
-            await ready(py_port, py)
-            await exercise(py_port, key, args.route[7:], first_sse=args.first_sse)
-        else:
-            for sse in ([False] if direct else [False, True]):
-                print('SSE' if sse else 'Streamable HTTP', flush=True)
-                await breakpoint(normal, address + '/debug/mcp' if direct else normal, address, sse)
-                if not direct and not args.short:
-                    await history(normal, embedded=embedded, http_poll=not embedded, sse=sse)
+        for sse in ([False] if direct else [False, True]):
+            print('SSE' if sse else 'Streamable HTTP', flush=True)
+            await breakpoint(normal, address + '/debug/mcp' if direct else normal, address, sse)
+            if not direct and not args.short:
+                await history(normal, embedded=embedded, http_poll=not embedded, sse=sse)
         async with session(normal) as reader:
             await compare(reader, address, work)
             if args.route == 'http':
@@ -264,9 +253,8 @@ async def run(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('route', choices=['http', 'file', 'embedded', 'local', 'python-http', 'python-file'])
+    parser.add_argument('route', choices=['http', 'file', 'embedded', 'local'])
     parser.add_argument('--exe', type=Path, required=True)
     parser.add_argument('--epf', type=Path, required=True)
     parser.add_argument('--short', action='store_true')
-    parser.add_argument('--first-sse', action='store_true', help='Swap the two client protocols on Python routes')
     asyncio.run(run(parser.parse_args()))

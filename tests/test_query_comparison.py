@@ -3,7 +3,7 @@ from copy import deepcopy
 from decimal import Decimal
 import unittest
 
-from onec_mcp_toolkit_proxy.query_comparison import compare_query_results, normalize_query_result
+from toolkit_support.query_comparison import compare_query_results, normalize_query_result
 
 
 def cell(value, kind='string'):

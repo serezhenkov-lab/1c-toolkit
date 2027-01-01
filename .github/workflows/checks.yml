@@ -25,6 +25,7 @@ jobs:
           go-version-file: go-proxy/go.mod
           cache-dependency-path: go-proxy/go.sum
       - run: go build ./...
+      - run: go test -count=1 -run '^(TestParity094FormReads|TestParity094HandlerSubstitution|TestParityOperationHandoffs|TestCatalogProfiles|TestParityServerHost|TestLegacyOperationReceipts)$' .
 
   go-tests:
     name: Full Go tests (Windows)
@@ -54,4 +55,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -B 1c/runtime/generate.py --check
-      - run: python -B -m unittest discover -s tests -p "test_runtime_generation.py" -v
+      - run: python -m pip install "jsonschema>=4.20,<5"
+      - run: python -B -m unittest discover -s tests -p "test_*.py" -v
+      - run: python -B -m unittest discover -s go-proxy -p "test_parity_matrix.py" -v
+      - run: python -B -m unittest discover -s native_components/MCPRdpPlugin/distribution/tests -p "test_package.py" -v

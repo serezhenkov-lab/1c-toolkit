@@ -20,10 +20,8 @@ class ParityMatrixTests(unittest.TestCase):
         profiles = {
             'Go HTTP': ('http', 'http-debug'), 'Go файл': ('file', 'file-debug'),
             'Go X': ('file', 'file-debug'), 'Go DVC': ('dvc-controls', 'dvc-debug'),
-            'Встроенный': ('embedded', 'embedded-debug'), 'Py HTTP': ('python', 'python'),
-            'Py файл': ('python-file', 'python-file'), 'Py → Go HTTP': ('http', 'python-http-debug'),
-            'Py → Go файл': ('file', 'python-file-debug'), 'Go Host': ('go-host', 'go-host'),
-            'Py Host': ('python-host', 'python-host'), 'EPF COM': ('server-object', 'server-object'),
+            'Встроенный': ('embedded', 'embedded-debug'), 'Go Host': ('go-host', 'go-host'),
+            'EPF COM': ('server-object', 'server-object'),
             '/debug/mcp': (None, None),
         }
         self.assertCountEqual(labels, profiles.keys())
@@ -55,7 +53,10 @@ class ParityMatrixTests(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.go = {r['name']: r['inputSchema'] for r in matrix.read_catalog(matrix.ROOT / 'go-proxy/catalog.json')}
+        # These snapshots model the base form. Diagnostics are negotiated
+        # separately by the live Go catalog tests.
+        self.go = {r['name']: r['inputSchema'] for r in matrix.read_catalog(matrix.ROOT / 'go-proxy/catalog.json')
+                   if r.get('scope') != 'diagnostic'}
         self.empty = {'type': 'object', 'properties': {}, 'additionalProperties': False}
         self.old = dict(self.go, get_channel_status=self.empty, list_channels=self.empty)
         self.query_key = self.go['execute_code_operation']['properties']['request_id']
@@ -73,20 +74,16 @@ class ParityMatrixTests(unittest.TestCase):
             (folder / (protocol + '.json')).write_text(json.dumps(data), encoding='utf-8')
         return folder
 
-    def test_http_file_and_python(self):
-        python = matrix.read_catalog(matrix.ROOT / 'onec_mcp_toolkit_proxy/catalog.json')
+    def test_http_and_file(self):
         actual = {
             'http': self.save('http', self.http),
             'file': self.save('file', dict(self.http, request_clock_probe=self.empty)),
-            'python': self.save('python', dict({r['name']: r['inputSchema'] for r in python},
-                                               get_operation_by_request_id=self.http[matrix.LOOKUP],
-                                               get_channel_status=self.empty, list_channels=self.empty)),
         }
         before = {'http': self.save('old', self.old)}
         report = matrix.compare(actual, before)
         self.assertEqual(report['errors'], [])
         self.assertEqual(report['profiles'], {'http': [18, 18], 'before/http': [17, 17],
-                                              'file': [19, 19], 'python': [18, 18]})
+                                              'file': [19, 19]})
         self.assertEqual(report['tools'][matrix.LOOKUP]['before/http'], [None, None])
         self.assertNotIn('dvc', report['profiles'])
         self.assertNotIn('dvc', '\n'.join(matrix.markdown(report)))
@@ -192,27 +189,27 @@ class ParityMatrixTests(unittest.TestCase):
         debug = self.debug
         full = dict(debug, **dict.fromkeys(matrix.MEASURE, self.empty))
         dvc = dict(base, **full)
-        py_http = dict(self.http, **full)
-        py_file = dict(py_http, request_clock_probe=self.empty)
+        go_http = dict(self.http, **full)
+        go_file = dict(go_http, request_clock_probe=self.empty)
         actual = {
             'dvc-controls': self.save('controls', base),
             'dvc-debug': self.save('dvc', dvc),
             'dvc-debug-no-store': self.save('no-store', dict(base, **debug)),
-            'python-http-debug': self.save('py-http', py_http),
-            'python-file-debug': self.save('py-file', py_file),
+            'http-debug': self.save('go-http', go_http),
+            'file-debug': self.save('go-file', go_file),
         }
         report = matrix.compare(actual, {})
         self.assertEqual(report['errors'], [])
         self.assertEqual(report['profiles'], {
             'dvc-controls': [18, 18], 'dvc-debug': [37, 37], 'dvc-debug-no-store': [27, 27],
-            'python-http-debug': [37, 37], 'python-file-debug': [38, 38],
+            'http-debug': [37, 37], 'file-debug': [38, 38],
         })
         changed = dict(dvc, debug_attach=dict(self.debug['debug_attach'], additionalProperties=True))
         changed['get_metadata'] = deepcopy(changed['get_metadata'])
         changed['get_metadata']['properties']['limit']['default'] = 99
         actual['dvc-debug'] = self.save('changed', changed)
         actual['dvc-debug-no-store'] = self.save('leak', dvc)
-        actual['python-file-debug'] = self.save('missing', py_http)
+        actual['file-debug'] = self.save('missing', go_http)
         errors = str(matrix.compare(actual, {})['errors'])
         for expected in ('debug_attach (/additionalProperties)', '/properties/limit/default',
                          'debug_measure_recover', 'request_clock_probe'):
@@ -223,9 +220,9 @@ class ParityMatrixTests(unittest.TestCase):
         file = dict(deepcopy(http), request_clock_probe=self.empty)
         for name in ('debug_status', 'debug_attach'):
             file[name]['properties']['target_type']['enum'].append('Server')
-        actual = {'http-debug': self.save('http', http), 'python-file-debug': self.save('file', file)}
+        actual = {'http-debug': self.save('http', http), 'file-debug': self.save('file', file)}
         self.assertIn('/properties/target_type/enum', str(matrix.compare(actual, {})['errors']))
-        report = matrix.compare(actual, {}, ['python-file-debug'])
+        report = matrix.compare(actual, {}, ['file-debug'])
         self.assertEqual(report['errors'], [])
         self.assertIn('debug_file_endpoints', str(report['differences']))
         self.assertIn('/properties/target_type/enum', str(report['differences']))
@@ -234,7 +231,7 @@ class ParityMatrixTests(unittest.TestCase):
         # A configured endpoint is not a wildcard for arbitrary target types.
         file['debug_status']['properties']['target_type']['enum'].append('Unknown')
         self.save('file', file)
-        self.assertIn('debug_status', str(matrix.compare(actual, {}, ['python-file-debug'])['errors']))
+        self.assertIn('debug_status', str(matrix.compare(actual, {}, ['file-debug'])['errors']))
 
     def test_server_has_no_client_context_or_client_commands(self):
         common = matrix.READS - {'get_screenshot'} | {'execute_code', 'execute_query', 'get_metadata'}
