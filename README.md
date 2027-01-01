@@ -1,10 +1,12 @@
-# 1C MCP Toolkit
+# 1C Toolkit
 
-[1C MCP Toolkit](https://github.com/serezhenkov-lab/1c-mcp-toolkit) связывает MCP-клиент с 1С через внешнюю обработку. Проект включает GoProxy, Python-прокси, нативные компоненты и средства диагностики. [Лицензия GPLv3](LICENSE).
+[1C Toolkit](https://github.com/serezhenkov-lab/1c-toolkit) помогает разрабатывать, диагностировать и сопровождать 1С с помощью ИИ-агентов. MCP-клиент работает с 1С через внешнюю обработку. Проект включает Go-прокси, Python-прокси, нативные компоненты и средства диагностики.
 
-[Развёртывание рабочего места разработчика на Windows](docs/development-setup.md)
+Проект вырос из [ROCTUP/1c-mcp-toolkit](https://github.com/ROCTUP/1c-mcp-toolkit). Сохранены история изменений и [лицензия GPLv3](LICENSE).
 
-**[Скачать последний релиз для Windows x64](https://github.com/serezhenkov-lab/1c-mcp-toolkit/releases/latest)** · [Только обработка 1С 26.D31.Y30](./build/MCPToolkit__26_D31_Y30.epf?raw=true)
+[Развёртывание рабочего места на Windows](docs/development-setup.md) · [Правила разработки и имена компонентов](CONTRIBUTING.md)
+
+**[Скачать последний релиз для Windows x64](https://github.com/serezhenkov-lab/1c-toolkit/releases/latest)** · [Только обработка 1С 26.D31.Y30](./build/MCPToolkit__26_D31_Y30.epf?raw=true)
 
 [Диагностика 1С для агента](docs/agent-diagnostics.md) включает проверку движений, сравнение данных, разбор пакетов запросов, проверку открытых форм, истории заданий и прав. Все шесть команд работают и через прямой канал RDP без перенаправления диска. Обновите комплект на ПК и терминале, затем переподключите RDP.
 
@@ -255,8 +257,8 @@ docker run -d -p 6003:6003 --restart unless-stopped --name 1c-mcp-toolkit-proxy 
 
 ```bash
 # Клонировать репозиторий
-git clone https://github.com/serezhenkov-lab/1c-mcp-toolkit.git
-cd 1c-mcp-toolkit
+git clone https://github.com/serezhenkov-lab/1c-toolkit.git
+cd 1c-toolkit
 
 # Запустить через Docker Compose
 docker-compose up -d

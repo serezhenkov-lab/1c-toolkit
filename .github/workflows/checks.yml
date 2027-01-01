@@ -1,0 +1,57 @@
+name: Toolkit checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go build (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: go-proxy
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go-proxy/go.mod
+          cache-dependency-path: go-proxy/go.sum
+      - run: go build ./...
+
+  go-tests:
+    name: Full Go tests (Windows)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: go-proxy
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go-proxy/go.mod
+          cache-dependency-path: go-proxy/go.sum
+      - run: go test ./...
+
+  bsl:
+    name: BSL generation checks
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -B 1c/runtime/generate.py --check
+      - run: python -B -m unittest discover -s tests -p "test_runtime_generation.py" -v
