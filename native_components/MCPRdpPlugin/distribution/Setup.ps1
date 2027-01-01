@@ -30,7 +30,7 @@ if ($TestProfile) {
 $root=Join-Path $local "1C-MCP-Toolkit\RDP$tag\$side"
 $dir=Join-Path $root $version
 $plugin=Join-Path $dir 'MCPRdpPlugin.dll'
-$agent=Join-Path $dir 'toolkit-agent.exe'
+$agent=Join-Path $dir 'Toolkit-agent.exe'
 $shortcut=if ($startup) { Join-Path $startup "1C MCP Toolkit Agent$tag.lnk" } else { '' }
 $slot="HKCU:\Software\Microsoft\Terminal Server Client\Default\AddIns\1CMCPToolkitDVC$tag"
 if ($TestProfile) { $slot=Join-Path $local "stand-registration$suffix.txt" }
@@ -77,8 +77,8 @@ function Confirm-ToolkitJournal {
         throw 'Unexpected agent profile'
     }
     if (!$agentHash) { throw 'Agent profile found. Use an agent kit to check pending work.' }
-    $exe=if ($side -eq 'PC') { "$PSScriptRoot\..\Agent\toolkit-agent.exe" }
-         elseif ($Action -eq 'Install') { "$PSScriptRoot\toolkit-agent.exe" }
+    $exe=if ($side -eq 'PC') { "$PSScriptRoot\..\Agent\Toolkit-agent.exe" }
+         elseif ($Action -eq 'Install') { "$PSScriptRoot\Toolkit-agent.exe" }
          else { $agent }
     $handle=[IO.File]::Open($exe,'Open','Read','Read')
     try {

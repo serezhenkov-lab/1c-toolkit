@@ -298,6 +298,13 @@ func bundledToolkit(agent string) Artifact {
 	if match == nil {
 		return Artifact{}
 	}
-	name := "Toolkit-" + match[1] + ".epf"
-	return Artifact{Path: filepath.Join(filepath.Dir(agent), name), SHA256: release.SHA256}
+	dir := filepath.Dir(agent)
+	path := filepath.Join(dir, "Toolkit-mcp.epf")
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		legacy := filepath.Join(dir, "Toolkit-"+match[1]+".epf")
+		if _, err := os.Stat(legacy); err == nil {
+			path = legacy
+		}
+	}
+	return Artifact{Path: path, SHA256: release.SHA256}
 }

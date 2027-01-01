@@ -12,10 +12,20 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 STANDARD_PINS = (ROOT / "go-proxy/internal/rdplaunch/standard_release.json").read_text(encoding="ascii").strip()
 STANDARD = json.loads(STANDARD_PINS)
+PROXY_NAME = "Toolkit-proxy.exe"
+AGENT_NAME = "Toolkit-agent.exe"
+EPF_NAME = "Toolkit-mcp.epf"
+PAYLOAD_PATHS = (f"PC/{PROXY_NAME}", "PC/MCPRdpPlugin.dll",
+                 f"Terminal/{EPF_NAME}", f"Agent/{AGENT_NAME}")
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def release_id(version, *binaries):
+    # Distinguish the new install layout even when binaries match a legacy ZIP.
+    return version + "-" + digest(b"Toolkit kit format 2\0" + b"".join(binaries))[:16]
 
 
 def check_standard_bundle(version, agent, epf, transport_sha256):
@@ -55,9 +65,10 @@ def check_agent_kit(proxy, dll, agent, dev=False):
 def package(pair, epf, dump, output, agent=None, dev=False, wizard=False):
     version, = re.findall(r'Сведения\.Вставить\("Версия", "(\d{2}\.[A-Z]\d{2}\.[A-Z]\d{2})"\)',
                           (dump/"MCPToolkit/Ext/ObjectModule.bsl").read_text(encoding="utf-8-sig"))
-    if epf.name != "MCPToolkit__" + version.replace(".", "_") + ".epf":
+    if epf.name not in (EPF_NAME, "Toolkit-mcp__" + version.replace(".", "_") + ".epf",
+                        "MCPToolkit__" + version.replace(".", "_") + ".epf"):
         raise ValueError("EPF registration version mismatch")
-    proxy = (pair/"toolkit-proxy.exe").read_bytes()
+    proxy = (pair/PROXY_NAME).read_bytes()
     dll = (pair/"MCPRdpPlugin.dll").read_bytes()
     native = (dump/"MCPToolkit/Templates/MCPHttpTransport/Ext/Template.bin").read_bytes()
     for data in (proxy, dll, native):
@@ -69,13 +80,13 @@ def package(pair, epf, dump, output, agent=None, dev=False, wizard=False):
     if digest(proxy).upper().encode() not in dll:
         raise ValueError("Plugin was not built for this proxy")
     body = epf.read_bytes()
-    payloads = {"PC": {"toolkit-proxy.exe": proxy, "MCPRdpPlugin.dll": dll},
-                "Terminal": {epf.name: body}}
+    payloads = {"PC": {PROXY_NAME: proxy, "MCPRdpPlugin.dll": dll},
+                "Terminal": {EPF_NAME: body}}
     binary = b""
     if agent is not None:
         binary = agent.read_bytes()
         check_agent_kit(proxy, dll, binary, dev)
-        payloads["Agent"] = {"toolkit-agent.exe": binary}
+        payloads["Agent"] = {AGENT_NAME: binary}
     if dev:
         if (not binary or b"1c-mcp-toolkit-dev1-" not in proxy
                 or b"1C-MCP-Toolkit-RDP-Agent-Dev" not in binary
@@ -85,9 +96,9 @@ def package(pair, epf, dump, output, agent=None, dev=False, wizard=False):
             raise ValueError("Expected dev proxy, plugin, agent and EPF transport")
     elif any(b"MCPDEV1" in data for data in (proxy, dll, binary, native)):
         raise ValueError("Dev artifacts cannot be packaged as standard")
-    release = version + "-" + digest(proxy + dll + body + binary)[:16]
+    release = release_id(version, proxy, dll, body, binary)
     manifest = json.dumps({
-        "format": 1, "platform": "windows-amd64", "release": release, "epf_version": version,
+        "format": 2, "platform": "windows-amd64", "release": release, "epf_version": version,
         "embedded_transport_sha256": digest(native),
         "rdp_environment": "dev" if dev else "standard",
         "agent_protocol": "1c-toolkit/agent-1" if binary else None,

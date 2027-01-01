@@ -35,7 +35,7 @@ if ($Stand -or $TestProfile) {
 }
 $root=Join-Path $local "1C-MCP-Toolkit\RDP$tag\Agent"
 $dir=Join-Path $root $release
-$agent=Join-Path $dir 'toolkit-agent.exe'
+$agent=Join-Path $dir 'Toolkit-agent.exe'
 $profileDir=Join-Path $local "1C-MCP-Toolkit-RDP-Agent$suffix"
 $peer=Join-Path $profileDir 'peer-pc.json'
 $identity=Join-Path $profileDir 'identity.pem'
@@ -43,7 +43,7 @@ $invitation=Join-Path $profileDir 'pending-pair.json'
 $policy=Join-Path $profileDir 'policy.json'
 $link=Join-Path $shortcuts "1C MCP Toolkit Agent$tag.lnk"
 $setup=Join-Path $PSScriptRoot 'Setup.ps1'
-$source=Join-Path $PSScriptRoot 'toolkit-agent.exe'
+$source=Join-Path $PSScriptRoot 'Toolkit-agent.exe'
 if ($epfHash) {
     $epfSource=Join-Path $PSScriptRoot '@@EPF_NAME@@'
     $epf=Join-Path $dir '@@EPF_NAME@@'

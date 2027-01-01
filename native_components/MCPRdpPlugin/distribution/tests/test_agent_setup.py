@@ -171,11 +171,11 @@ class TestAgentSetup(unittest.TestCase):
         for version in OLD, NEW:
             source = cls.base/version
             source.mkdir()
-            (source/'toolkit-agent.exe').write_bytes(cls.agent)
+            (source/'Toolkit-agent.exe').write_bytes(cls.agent)
             epf_name = 'Toolkit-S18.epf' if version == OLD else builder.BUNDLED_EPF
             (source/epf_name).write_bytes(cls.epf)
             values = {'SIDE':'Agent', 'RELEASE':version, 'AGENT':cls.sha, 'MANIFEST':'0'*64,
-                      'HASHES':"@{'toolkit-agent.exe'='" + cls.sha + "'}", 'ENVIRONMENT':'standard',
+                      'HASHES':"@{'Toolkit-agent.exe'='" + cls.sha + "'}", 'ENVIRONMENT':'standard',
                       'SUFFIX':'','PAIR':'yes','UPGRADE':'yes' if version==NEW else 'no',
                       'EPF':sha256(cls.epf).hexdigest(), 'EPF_NAME':epf_name}
             for name in 'Setup.ps1', 'Service-Agent.ps1':
@@ -189,7 +189,7 @@ class TestAgentSetup(unittest.TestCase):
         for k,v in values.items():
             wizard = wizard.replace('@@' + k + '@@',v)
         (cls.base/'AgentSetup.cs').write_text(wizard, encoding='utf-8-sig')
-        inputs = ['toolkit-agent.exe', 'Setup.ps1', 'Service-Agent.ps1', builder.BUNDLED_EPF]
+        inputs = ['Toolkit-agent.exe', 'Setup.ps1', 'Service-Agent.ps1', builder.BUNDLED_EPF]
         subprocess.run([CSC, '/nologo', '/platform:x64', '/define:SETUP_STAND', '/out:probe.exe',
                         '/reference:System.Runtime.Serialization.dll','/main:Probe', 'Probe.cs', 'AgentSetup.cs',
                         *['/resource:' + str(Path(NEW)/src) + ',' + src for src in inputs]],
@@ -234,7 +234,7 @@ class TestAgentSetup(unittest.TestCase):
 
     def test_embedded_stand(self):
         subprocess.run([self.base/'probe.exe', self.local], cwd=self.base, timeout=45, check=True)
-        self.assertEqual((self.root/NEW/'toolkit-agent.exe').read_bytes(), self.agent)
+        self.assertEqual((self.root/NEW/'Toolkit-agent.exe').read_bytes(), self.agent)
         epf = self.root/NEW/builder.BUNDLED_EPF
         self.assertEqual(epf.read_bytes(), self.epf)
         self.assertEqual((self.local/'starts').read_text(), '-pair\n')
@@ -251,7 +251,7 @@ class TestAgentSetup(unittest.TestCase):
         self.assertTrue(pending.exists())
         self.call(NEW, 'Remove', '-Pending')
         self.assertFalse(pending.exists())
-        self.assertFalse((self.root/NEW/'toolkit-agent.exe').exists())
+        self.assertFalse((self.root/NEW/'Toolkit-agent.exe').exists())
         self.assertEqual(epf.read_bytes(), b'foreign')
 
     def test_lifecycle(self):
@@ -277,11 +277,11 @@ class TestAgentSetup(unittest.TestCase):
         (self.local/'fail').unlink()
         self.call(NEW, 'Install', '-Linked', '-Startup')
         self.assertNotEqual(self.link.read_bytes(), old)
-        self.assertTrue((self.root/OLD/'toolkit-agent.exe').exists())
+        self.assertTrue((self.root/OLD/'Toolkit-agent.exe').exists())
         self.assertEqual(self.peer.read_text(), 'fake')
         self.assertEqual(policy.read_bytes(), old_policy)
         self.assertEqual((self.local/'starts').read_text(), '-pair\n--tray\n')
-        target = self.root/NEW/'toolkit-agent.exe'
+        target = self.root/NEW/'Toolkit-agent.exe'
         time.sleep(0.5)
         with target.open('rb'):
             self.call(NEW, 'Remove', '-Linked', code=11)

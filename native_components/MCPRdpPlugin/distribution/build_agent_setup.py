@@ -9,9 +9,10 @@ import subprocess
 import tempfile
 from zipfile import ZipFile
 
-from package import HERE, STANDARD, check_agent_kit, check_standard_bundle, digest
+from package import (AGENT_NAME, EPF_NAME, HERE, PAYLOAD_PATHS, STANDARD,
+                     check_agent_kit, check_standard_bundle, digest, release_id)
 
-BUNDLED_EPF = "Toolkit-" + STANDARD["epf_version"].rsplit(".", 1)[-1] + ".epf"
+BUNDLED_EPF = EPF_NAME
 
 
 def collect(archive: Path, expected: str):
@@ -24,13 +25,12 @@ def collect(archive: Path, expected: str):
                 raise ValueError("Duplicate ZIP entry")
             manifest = kit.read("manifest.json")
             doc = json.loads(manifest)
-            if (doc["format"] != 1 or doc["platform"] != "windows-amd64"
+            if (doc["format"] != 2 or doc["platform"] != "windows-amd64"
                     or doc["rdp_environment"] not in ("dev", "standard")
                     or doc["agent_protocol"] != "1c-toolkit/agent-1"
                     or not re.fullmatch(r"[0-9]{2}\.[A-Z][0-9]{2}\.[A-Z][0-9]{2}", doc["epf_version"])):
                 raise ValueError("Unsupported kit")
-            epf = "Terminal/MCPToolkit__" + doc["epf_version"].replace(".", "_") + ".epf"
-            payload = ("PC/toolkit-proxy.exe", "PC/MCPRdpPlugin.dll", epf, "Agent/toolkit-agent.exe")
+            payload = PAYLOAD_PATHS
             if set(doc["sha256"]) != set(payload):
                 raise ValueError("Unexpected manifest")
             binaries = [kit.read(k) for k in payload]
@@ -42,7 +42,7 @@ def collect(archive: Path, expected: str):
             if (digest(proxy).upper().encode() not in dll or (b"MCPDEV1" in agent) != dev
                     or (b"MCPDVC1" in agent) == dev):
                 raise ValueError("Wrong environment or plugin")
-            release = doc["epf_version"] + "-" + digest(b"".join(binaries))[:16]
+            release = release_id(doc["epf_version"], *binaries)
             if release != doc["release"]:
                 raise ValueError("Release mismatch")
             if not dev and b"rdp-pair-v1" in agent:
@@ -52,7 +52,7 @@ def collect(archive: Path, expected: str):
             template = (HERE / "Setup.ps1").read_text(encoding="utf-8")
             values = {"SIDE": "Agent", "RELEASE": release, "ENVIRONMENT": doc["rdp_environment"],
                       "AGENT": digest(agent), "MANIFEST": digest(manifest),
-                      "HASHES": "@{'toolkit-agent.exe'='" + digest(agent) + "'}"}
+                      "HASHES": "@{'" + AGENT_NAME + "'='" + digest(agent) + "'}"}
             for key, value in values.items():
                 template = template.replace("@@" + key + "@@", value)
             if script != template:
@@ -85,7 +85,7 @@ def compile_installer(release, dev, agent, setup, epf, out):
                   "EPF_NAME": BUNDLED_EPF if include_epf else ""}
         for k, v in values.items():
             service = service.replace("@@" + k + "@@", v)
-        files = {"toolkit-agent.exe": agent, "Setup.ps1": setup,
+        files = {AGENT_NAME: agent, "Setup.ps1": setup,
                  "Service-Agent.ps1": service.encode("utf-8-sig")}
         if include_epf:
             files[BUNDLED_EPF] = epf

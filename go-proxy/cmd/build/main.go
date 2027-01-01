@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -19,7 +18,7 @@ func buildNumber(t time.Time) string {
 }
 
 func main() {
-	dir := flag.String("out-dir", "../build", "output directory")
+	dir := flag.String("out-dir", "../.local/toolkit-build", "output directory")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		log.Fatal("usage: go run ./cmd/build [-out-dir directory]")
@@ -29,8 +28,7 @@ func main() {
 		log.Fatal("Toolkit requires a year in 2000..2099")
 	}
 	version := buildNumber(now)
-	name := "toolkit-proxy__" + strings.ReplaceAll(version, ".", "_") + ".exe"
-	output := filepath.Join(*dir, name)
+	output := filepath.Join(*dir, "Toolkit-proxy.exe")
 	if err := os.MkdirAll(*dir, 0755); err != nil {
 		log.Fatal(err)
 	}

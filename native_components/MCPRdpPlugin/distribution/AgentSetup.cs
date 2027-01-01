@@ -19,7 +19,7 @@ internal static class AgentSetup
     static readonly bool SupportsUpgrade = "@@UPGRADE@@" == "yes";
     static readonly string Title = "Toolkit RDP" + Suffix;
     static readonly Dictionary<string, string> Files = new Dictionary<string, string> {
-        { "toolkit-agent.exe", "@@AGENT@@" }, { "Setup.ps1", "@@SETUP@@" },
+        { "Toolkit-agent.exe", "@@AGENT@@" }, { "Setup.ps1", "@@SETUP@@" },
         { "Service-Agent.ps1", "@@SERVICE@@" }
     };
     static AgentSetup()
@@ -222,7 +222,7 @@ internal static class AgentSetup
         var root = Path.Combine(local, "1C-MCP-Toolkit", "RDP" + Suffix, "Agent");
         var profile = Path.Combine(local, "1C-MCP-Toolkit-RDP-Agent" + Suffix);
         bool installed = Directory.Exists(Path.Combine(root, Release));
-        bool removable = File.Exists(Path.Combine(root, Release, "toolkit-agent.exe"));
+        bool removable = File.Exists(Path.Combine(root, Release, "Toolkit-agent.exe"));
         bool previous = Directory.Exists(root) && Directory.GetDirectories(root).Length > 0;
         bool linked = File.Exists(Path.Combine(profile, "peer-pc.json"));
         bool pending = File.Exists(Path.Combine(profile, "pending-pair.json"));

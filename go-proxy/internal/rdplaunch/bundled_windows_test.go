@@ -10,7 +10,7 @@ import (
 func TestBundledToolkit(t *testing.T) {
 	dir := t.TempDir()
 	a := bundledToolkit(filepath.Join(dir, "toolkit-agent.exe"))
-	if filepath.Dir(a.Path) != dir || !regexp.MustCompile(`^Toolkit-[A-Z][0-9]{2}\.epf$`).MatchString(filepath.Base(a.Path)) ||
+	if filepath.Dir(a.Path) != dir || filepath.Base(a.Path) != "Toolkit-mcp.epf" ||
 		!regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(a.SHA256) {
 		t.Fatal("wrong bundle")
 	}

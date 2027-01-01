@@ -13,11 +13,11 @@ if /I "%~3"=="dev" (
 )
 call "%~dp0build.cmd" "%out%\native" native %variant% || exit /b 1
 cd /d "%out%\native" || exit /b 1
-.\toolkit-proxy.exe || exit /b 1
+.\Toolkit-proxy.exe || exit /b 1
 if /I "%~2"=="native" exit /b 0
 cd /d "%~dp0..\..\go-proxy" || exit /b 1
-go test %tags% -c -o "%out%\toolkit-proxy.exe" . || exit /b 1
+go test %tags% -c -o "%out%\Toolkit-proxy.exe" . || exit /b 1
 call "%~dp0build.cmd" "%out%" test %variant% || exit /b 1
 set "TOOLKIT_DVC_TEST=1"
-"%out%\toolkit-proxy.exe" -test.v -test.run "^TestDVCPlugin$" -test.timeout 45s
+"%out%\Toolkit-proxy.exe" -test.v -test.run "^TestDVCPlugin$" -test.timeout 45s
 exit /b %errorlevel%

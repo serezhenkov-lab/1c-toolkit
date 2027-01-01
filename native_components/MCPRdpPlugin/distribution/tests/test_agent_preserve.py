@@ -76,7 +76,7 @@ class TestAgentPreserve(unittest.TestCase):
                     (old_dir/name).write_bytes(previous.read('Agent/' + name))
             (new_dir/'Service-Agent.ps1').write_bytes(service.encode('utf-8-sig'))
             (new_dir/'Setup.ps1').write_bytes(setup)
-            (new_dir/'toolkit-agent.exe').write_bytes(agent)
+            (new_dir/builder.AGENT_NAME).write_bytes(agent)
             (new_dir/builder.BUNDLED_EPF).write_bytes(epf)
             for startup in (True, False):
                 with self.subTest(startup=startup):
@@ -143,12 +143,12 @@ class TestAgentPreserve(unittest.TestCase):
         before = snapshot()
         self.assertEqual(before[peer], pending[peer])
         self.assertEqual(before[policy], pending[policy])
-        installed = root/release/'toolkit-agent.exe'
+        installed = root/release/builder.AGENT_NAME
         for attempt, action in enumerate(('Install', 'Repair'), 1):
             ps(script, action, *args)
             self.assertEqual(starts.read_text(encoding='utf-8').splitlines(), [str(installed)] * attempt)
             self.assertEqual(link.exists(), startup)
-            self.assertEqual(digest(installed.read_bytes()), digest((new/'toolkit-agent.exe').read_bytes()))
+            self.assertEqual(digest(installed.read_bytes()), digest((new/builder.AGENT_NAME).read_bytes()))
             self.assertEqual(digest((installed.parent/builder.BUNDLED_EPF).read_bytes()), builder.STANDARD['epf_sha256'])
             self.assertEqual(run(installed, '-public'), terminal)
             self.assertEqual(run(installed, '-check'), ['ok'])

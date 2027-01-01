@@ -6,7 +6,7 @@
 
 Для виртуального канала RDP используйте [рабочий комплект Windows x64](../build/Toolkit-RDP-26.D31.Y30-8723462ffb05f956-win-x64.zip?raw=true) и [инструкцию](../native_components/MCPRdpPlugin/distribution/README.md). Плагин mstsc проверяет хеш EXE. Для режима «Канал RDP» запускайте GoProxy из того же архива, что и DLL.
 
-[toolkit-proxy.exe](../build/toolkit-proxy.exe?raw=true) принимает MCP по Streamable HTTP и SSE. Один процесс обслуживает HTTP-подключения 1С и файловые каналы через перенаправленный диск RDP. Для исполнения нужны EXE, конфигурация каналов и открытая в базе [обработка 26.D31.Y30](../build/MCPToolkit__26_D31_Y30.epf?raw=true). Go, Python и отдельная SQLite DLL на машине пользователя не требуются.
+Toolkit-proxy принимает MCP по Streamable HTTP и SSE. Один процесс обслуживает HTTP-подключения 1С и файловые каналы через перенаправленный диск RDP. Для исполнения нужны EXE из [комплекта Toolkit](https://github.com/serezhenkov-lab/1c-toolkit/releases), конфигурация каналов и открытая в базе обработка 1С. Go, Python и отдельная SQLite DLL на машине пользователя не требуются.
 
 ## Проверка версии 26.D17.L34
 
@@ -35,7 +35,7 @@ python go-proxy/verify_legacy_upgrade.py
 Поместите EXE рядом с текущим `config.json` и запустите его. Поле `port` задаёт порт на `127.0.0.1`, массив `channels` перечисляет файловые каналы. Их постоянные каталоги лежат в `exchange` рядом с конфигурацией. Для HTTP-подключения обработка и клиент MCP указывают один и тот же идентификатор канала. Адрес MCP при порте 6004 имеет вид `http://127.0.0.1:6004/mcp?channel=demo`. Без идентификатора используется `default`.
 
 ```powershell
-.\toolkit-proxy.exe
+.\Toolkit-proxy.exe
 ```
 
 Путь к другому файлу настроек можно передать через `-config`. Для отдельного стенда можно задать `-port`, `-exchange` и путь к SQLite через `-journal-copy`. Имя файла журнала — `operations.sqlite3`. По умолчанию используется `%LOCALAPPDATA%\1C-MCP-Toolkit\journal\<порт>`; переменная `OPERATION_JOURNAL_DIR` задаёт иной каталог. Владельцем журнала и файлового канала может быть один процесс. Перед переключением существующей установки завершите её прокси.
@@ -192,7 +192,7 @@ Toolkit автоматически передаёт имя базы (Ref или 
 В каталоге установленного прокси выполните команду для существующего файла конфигурации.
 
 ```powershell
-.\toolkit-proxy.exe -config .\config.json -set-monitor-password
+.\Toolkit-proxy.exe -config .\config.json -set-monitor-password
 ```
 
 Дважды введите пароль в консоли. Ввод скрыт. Команда устанавливает `monitor.use_password` в `true` и записывает в `monitor.password_hash` хеш Argon2id со случайной солью. Для смены пароля повторите команду. Для отключения установите `monitor.use_password` в `false`. Сохранённый хеш можно оставить для повторного включения. Ограничьте право на изменение конфигурации.
@@ -291,7 +291,7 @@ python value_client.py --port 6200 --from 2026-12-25 --to 2026-12-27 --channel q
 
 ### Размер и очистка operations.sqlite3 (TASK-029)
 
-Настройка доступна в [текущем прокси](../build/toolkit-proxy.exe?raw=true). В архиве для локальной проверки 26.D17.L34 остался [прежний EXE](../build/toolkit-proxy__26_D17_L34.exe?raw=true) без автоматической очистки. Обслуживание выполняет сам Go-прокси без подключения 1С и без вызовов MCP. В существующем `config.json` можно добавить одно поле верхнего уровня, сохранив порт, каналы и остальные настройки.
+Обслуживание выполняет Toolkit-proxy без подключения 1С и без вызовов MCP. В существующем `config.json` можно добавить одно поле верхнего уровня, сохранив порт, каналы и остальные настройки.
 
 ```json
 {
@@ -320,7 +320,7 @@ python value_client.py --port 6200 --from 2026-12-25 --to 2026-12-27 --channel q
 Для [проверки TASK-029](../openspec/changes/archive/2026-12-17-ochistka-zhurnala-operatsiy/evidence/report.md) используйте тестовую заготовку из раздела локального стенда, EPF и EXE 26.D17.L34 из build. Из корня рабочего дерева выполните
 
 ```powershell
-go -C go-proxy build -trimpath -o ../.local/task029/toolkit-proxy.exe .
+go -C go-proxy build -trimpath -o ../.local/task029/Toolkit-proxy.exe .
 python go-proxy/verify_retention.py
 ```
 
@@ -444,7 +444,7 @@ python go-proxy/verify_retention.py
 
 ```powershell
 & "$v8bin\1cv8.exe" ENTERPRISE /F "$testBase" /DEBUG -http -attach /DEBUGGERURL http://127.0.0.1:1550
-& .\toolkit-proxy.exe -port 6005 -journal-copy "C:\Temp\toolkit-debug\operations.sqlite3" -debug-dbgs-port 1550
+& .\Toolkit-proxy.exe -port 6005 -journal-copy "C:\Temp\toolkit-debug\operations.sqlite3" -debug-dbgs-port 1550
 ```
 
 Подключите MCP-клиент по Streamable HTTP к `http://127.0.0.1:6005/debug/mcp`. Каталог `/mcp` остаётся отдельным. Прототип подключается к одному уже запущенному клиенту файловой базы с алиасом `DefAlias` и удерживает подключение за одной MCP-сессией.
@@ -593,7 +593,7 @@ go vet ./...
 go run ./cmd/build
 ```
 
-Команда создаёт в `../build` файл вида `toolkit-proxy__26_D11_Z59.exe` для Windows x64. Для другого каталога используйте `go run ./cmd/build -out-dir <путь>`. Номер Toolkit `YY.MDD.HMM` определяется по местному времени запуска сборщика один раз. Например, 11 декабря 2026 года в 23:59 даёт `26.D11.Z59`. Повтор в ту же минуту заменяет файл с тем же номером. Для установки под постоянным именем скопируйте выбранный файл как `toolkit-proxy.exe`.
+Команда создаёт `../.local/toolkit-build/Toolkit-proxy.exe` для Windows x64. Для другого каталога используйте `go run ./cmd/build -out-dir <путь>`. Номер Toolkit `YY.MDD.HMM` определяется по местному времени запуска сборщика один раз. Например, 11 декабря 2026 года в 23:59 даёт `26.D11.Z59`. Повтор заменяет файл в выбранном каталоге. Для параллельных сборок укажите разные каталоги.
 
 Сверяйте номер в шапке каналов и карточке канала с `proxy_build` в `get_channel_status`. Время обновления данных показывается отдельно в UTC. Для ручной сборки без номера монитор показывает «Сборка неизвестна». Поле `proxy_version` сохраняет версию MCP-сервера. Если в истории есть пропуски, рядом с периодом в журнале и статистике появляется отметка «Неполное покрытие».
 
@@ -625,8 +625,8 @@ python go-proxy/local_file_stand.py serve
 
 - `python go-proxy/local_file_stand.py smoke` проверяет оба канала через MCP и завершает стенд.
 - `python go-proxy/local_file_stand.py baseline` воспроизводит дефект 26.12.7.0834. После успешного длинного запроса он прерывает новый запрос на alpha, завершает своего клиента 1С и ожидающий процесс MCP, запускает новую форму и проверяет состояние обоих каналов. Успех baseline означает воспроизведение зависания. Для проверки будущего исправления потребуется другое ожидаемое поведение.
-- `python go-proxy/local_file_stand.py dispatch --proxy .local/task024/toolkit-proxy.exe` проверяет выдачу на отдельной сборке, включая сверку журнала с захваченным файлом, повтор операции и конфликт ключа. Из корня проекта предварительно выполните `go -C go-proxy build -trimpath -o ../.local/task024/toolkit-proxy.exe .`.
-- `python go-proxy/local_file_stand.py recovery --proxy .local/task025/toolkit-proxy.exe` запускает выделенный процесс с `-local-file-recovery` и проверяет восстановление при штатном сроке 180 с, отказ повтора и доступность второго канала. Предварительно соберите `go -C go-proxy build -trimpath -o ../.local/task025/toolkit-proxy.exe .`.
+- `python go-proxy/local_file_stand.py dispatch --proxy .local/task024/Toolkit-proxy.exe` проверяет выдачу на отдельной сборке, включая сверку журнала с захваченным файлом, повтор операции и конфликт ключа. Из корня проекта предварительно выполните `go -C go-proxy build -trimpath -o ../.local/task024/Toolkit-proxy.exe .`.
+- `python go-proxy/local_file_stand.py recovery --proxy .local/task025/Toolkit-proxy.exe` запускает выделенный процесс с `-local-file-recovery` и проверяет восстановление при штатном сроке 180 с, отказ повтора и доступность второго канала. Предварительно соберите `go -C go-proxy build -trimpath -o ../.local/task025/Toolkit-proxy.exe .`.
 
 Проверено на Windows с Python 3.14.6, пакетами `mcp` 1.30.0 и `pywin32` 312, тонким клиентом 8.3.27.2342 при одновременной работе двух клиентов. Нужны файлы из build и локальная тестовая заготовка `.local/core-check/db83/1Cv8.1CD` с MVPTester. Заготовка не входит в Git. Скрипт сверяет SHA-256 базы и EPF перед запуском. Рабочую базу подставлять нельзя. Стенд проверяет локальную файловую систему и поведение очереди. Перенаправление дисков и исполнение на отдельном сервере 1С за пределами этой проверки.
 

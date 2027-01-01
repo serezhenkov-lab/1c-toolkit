@@ -103,7 +103,7 @@ bool trusted(HANDLE pipe, const Identity& self) {
     DWORD size=ARRAYSIZE(path);
     if (!QueryFullProcessImageNameW(peer.value,0,path,&size)) return false;
     const auto base=wcsrchr(path,L'\\');
-    return base && !_wcsicmp(base+1,L"toolkit-proxy.exe") && matchesBuild(path);
+    return base && !_wcsicmp(base+1,L"Toolkit-proxy.exe") && matchesBuild(path);
 }
 
 struct Pending {

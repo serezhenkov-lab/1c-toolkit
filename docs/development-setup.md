@@ -12,13 +12,13 @@ git status -sb
 
 В свежем клоне `main` должна совпадать с `origin/main`. Для отправки изменений настройте учётную запись GitHub с правом записи и задайте имя и почту автора коммитов в Git.
 
-В клоне есть исходники GoProxy и Python-прокси, XML и BSL обработок 1С, исходники нативных компонентов, тесты и OpenSpec. Тестовую базу, настройки MCP-клиента и подключения к RDP подготовьте отдельно. Токены, журналы, локальные базы и файлы обмена держите вне Git. Готовые установочные комплекты доступны в [релизах GitHub](https://github.com/serezhenkov-lab/1c-toolkit/releases).
+В клоне есть исходники GoProxy и прежнего Python-прокси, XML и BSL обработок 1С, исходники нативных компонентов, тесты и OpenSpec. Тестовую базу, настройки MCP-клиента и подключения к RDP подготовьте отдельно. Токены, журналы, локальные базы и файлы обмена держите вне Git. Готовые установочные комплекты доступны в [релизах GitHub](https://github.com/serezhenkov-lab/1c-toolkit/releases).
 
 ## 2. Установите инструменты и проверьте сборку
 
 - **GoProxy.** Установите Go для Windows x64. Минимальную версию задаёт директива `go` в [go.mod](../go-proxy/go.mod). На момент написания требуется Go 1.26. При первой сборке Go скачает модули.
 - **Обработка 1С.** Установите клиент и Конфигуратор. В проекте сборка и проверка выполнялись на 8.3.27.2342. Подготовьте отдельную тестовую базу.
-- **Python.** Для генераторов, проверок и упаковки используйте Python 3.10 или новее. Если нужен Python-прокси, создайте окружение и установите зависимости из [requirements.txt](../requirements.txt) по [README](../README.md).
+- **Python.** Для генераторов, проверок и упаковки используйте Python 3.10 или новее. Если нужен Python-прокси, создайте окружение и установите зависимости из [requirements.txt](../requirements.txt) по [справочнику HTTP и REST](../README_FULL.md).
 - **Нативные компоненты и RDP.** Для их пересборки понадобятся MSVC x64, Windows SDK и CMake. Скрипт RDP-плагина в обычной консоли ищет Visual Studio Build Tools 18. Из настроенной консоли x64 Native Tools он использует выбранный компилятор.
 
 Из корня проекта соберите GoProxy в локальную папку и запустите тесты.
@@ -26,7 +26,7 @@ git status -sb
 ```powershell
 New-Item -ItemType Directory -Force .local\dev | Out-Null
 Push-Location go-proxy
-go build -o ..\.local\dev\toolkit-proxy.exe .
+go build -o ..\.local\dev\Toolkit-proxy.exe .
 go test ./...
 Pop-Location
 python -B 1c/runtime/generate.py --check
@@ -35,7 +35,7 @@ python -B -m unittest discover -s tests -p "test_runtime_generation.py" -v
 
 Выполните тесты в обычной консоли Windows. Песочница может запретить создание жёсткой ссылки в `TestReportGuard/hardlink`.
 
-Для первой проверки связи можно открыть EPF, указанную в [README](../README.md). После правок BSL обновите общие модули по [инструкции генератора](../1c/runtime/README.md). Соберите `1c/MCPToolkit/MCPToolkit.xml` в Конфигураторе через `/LoadExternalDataProcessorOrReportFromFiles` и сохраните EPF в `.local\dev`. Если для сборки используете MXC или навыки 1c-harness, настройте их на новом ПК отдельно.
+Для первой проверки связи можно открыть EPF, указанную в [README](../README.md). После правок BSL обновите общие модули по [инструкции генератора](../1c/runtime/README.md). Соберите `1c/MCPToolkit/MCPToolkit.xml` в Конфигураторе через `/LoadExternalDataProcessorOrReportFromFiles` и сохраните `Toolkit-mcp.epf` в `.local\dev`. Если для сборки используете MXC или навыки 1c-harness, настройте их на новом ПК отдельно.
 
 ## 3. Проверьте связь с тестовой базой
 
@@ -49,7 +49,7 @@ python -B -m unittest discover -s tests -p "test_runtime_generation.py" -v
 ```
 
 ```powershell
-& .\.local\dev\toolkit-proxy.exe
+& .\.local\dev\Toolkit-proxy.exe
 ```
 
 1. Войдите в изолированную тестовую базу под отдельным пользователем с отключённой защитой от опасных действий. Проверьте имя текущего пользователя и состояние флажка.
