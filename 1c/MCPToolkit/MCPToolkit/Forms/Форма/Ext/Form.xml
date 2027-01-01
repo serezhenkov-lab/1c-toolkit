@@ -169,7 +169,11 @@
 																</v8:item>
 															</Title>
 															<Width>34</Width>
+															<EditTextUpdate>OnValueChange</EditTextUpdate>
 															<ExtendedTooltip name="АдресСервераПолеРасширеннаяПодсказка" id="4"/>
+															<Events>
+																<Event name="OnChange">АдресПроксиПриИзменении</Event>
+															</Events>
 														</InputField>
 														<InputField name="ПолеКаталогаОбмена" id="901">
 															<DataPath>КаталогОбменаПрокси</DataPath>
@@ -184,6 +188,7 @@
 															<AutoMaxWidth>false</AutoMaxWidth>
 															<HorizontalStretch>true</HorizontalStretch>
 															<ChoiceButton>true</ChoiceButton>
+															<EditTextUpdate>OnValueChange</EditTextUpdate>
 															<ExtendedTooltip name="ПолеКаталогаОбменаРасширеннаяПодсказка" id="902"/>
 															<Events>
 																<Event name="StartChoice">КаталогОбменаНачалоВыбора</Event>
@@ -201,6 +206,7 @@
 															<Width>24</Width>
 															<AutoMaxWidth>false</AutoMaxWidth>
 															<HorizontalStretch>true</HorizontalStretch>
+															<EditTextUpdate>OnValueChange</EditTextUpdate>
 															<ExtendedTooltip name="ИдентификаторКаналаПолеРасширеннаяПодсказка" id="35">
 																<Title>
 																	<v8:item>
@@ -248,6 +254,7 @@
 																	<Width>18</Width>
 																	<AutoMaxWidth>false</AutoMaxWidth>
 																	<MaxWidth>18</MaxWidth>
+																	<EditTextUpdate>OnValueChange</EditTextUpdate>
 																	<ExtendedTooltip name="ПолеАдресВстроенногоСервераРасширеннаяПодсказка" id="198"/>
 																	<Events>
 																		<Event name="ПриИзменении">АдресВстроенногоСервераПриИзменении</Event>
@@ -268,6 +275,7 @@
 																		</v8:item>
 																	</EditFormat>
 																	<Width>5</Width>
+																	<EditTextUpdate>OnValueChange</EditTextUpdate>
 																	<ExtendedTooltip name="ПортВстроенногоСервераПолеРасширеннаяПодсказка" id="49"/>
 																</InputField>
 																<Button name="КнопкаОбновитьАдреса" id="197">
@@ -306,6 +314,7 @@
 																	<Width>29</Width>
 																	<AutoMaxWidth>false</AutoMaxWidth>
 																	<HorizontalStretch>true</HorizontalStretch>
+																	<EditTextUpdate>OnValueChange</EditTextUpdate>
 																	<ExtendedTooltip name="ПолеТокенВстроенногоСервераРасширеннаяПодсказка" id="206">
 																		<Title>
 																			<v8:item>
@@ -356,6 +365,7 @@
 													<ClearButton>false</ClearButton>
 													<ListChoiceMode>true</ListChoiceMode>
 													<TextEdit>false</TextEdit>
+													<EditTextUpdate>OnValueChange</EditTextUpdate>
 													<ChoiceList>
 														<xr:Item>
 															<xr:Presentation/>
@@ -464,6 +474,7 @@
 															<HorizontalStretch>false</HorizontalStretch>
 															<OpenButton>true</OpenButton>
 															<PasswordMode>true</PasswordMode>
+															<EditTextUpdate>OnValueChange</EditTextUpdate>
 															<ExtendedTooltip name="ПарольПерезапускаРасширеннаяПодсказка" id="169">
 																<Title>
 																	<v8:item>
@@ -914,6 +925,7 @@
 															<Width>5</Width>
 															<AutoMaxWidth>false</AutoMaxWidth>
 															<HorizontalStretch>true</HorizontalStretch>
+															<EditTextUpdate>OnValueChange</EditTextUpdate>
 															<ExtendedTooltip name="ПолеИнтервалКонтроляСервераПодсказка" id="213"/>
 															<Events><Event name="ПриИзменении">НастройкиКонтроляСервераПриИзменении</Event></Events>
 														</InputField>
@@ -945,6 +957,7 @@
 																	<v8:content>Доп. ключ шифрования</v8:content>
 																</v8:item>
 															</Title>
+															<EditTextUpdate>OnValueChange</EditTextUpdate>
 															<ExtendedTooltip name="ПользовательскийКлючШифрованияРасширеннаяПодсказка" id="181">
 																<Title>
 																	<v8:item>
