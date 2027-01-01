@@ -1160,7 +1160,9 @@
 											<v8:content>Результат</v8:content>
 										</v8:item>
 									</Title>
+									<AutoCellHeight>true</AutoCellHeight>
 									<Width>54</Width>
+									<Height>3</Height>
 									<HorizontalStretch>true</HorizontalStretch>
 								</LabelField>
 							</ChildItems>
