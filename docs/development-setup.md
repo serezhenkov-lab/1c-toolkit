@@ -5,14 +5,14 @@
 Установите Git for Windows и откройте PowerShell. Клонируйте репозиторий в короткий путь с поддержкой длинных имён. В архиве OpenSpec есть пути, которые превышают стандартный предел Windows.
 
 ```powershell
-git clone -c core.longpaths=true https://github.com/serezhenkov-lab/1c-mcp-toolkit.git C:\1C\dev\1c-mcp-toolkit
-Set-Location C:\1C\dev\1c-mcp-toolkit
+git clone -c core.longpaths=true https://github.com/serezhenkov-lab/1c-toolkit.git C:\1C\dev\1c-toolkit
+Set-Location C:\1C\dev\1c-toolkit
 git status -sb
 ```
 
 В свежем клоне `main` должна совпадать с `origin/main`. Для отправки изменений настройте учётную запись GitHub с правом записи и задайте имя и почту автора коммитов в Git.
 
-В клоне есть исходники GoProxy и Python-прокси, XML и BSL обработок 1С, исходники нативных компонентов, тесты и OpenSpec. Тестовую базу, настройки MCP-клиента и подключения к RDP подготовьте отдельно. Токены, журналы, локальные базы и файлы обмена держите вне Git. Готовые установочные комплекты доступны в [релизах GitHub](https://github.com/serezhenkov-lab/1c-mcp-toolkit/releases).
+В клоне есть исходники GoProxy и Python-прокси, XML и BSL обработок 1С, исходники нативных компонентов, тесты и OpenSpec. Тестовую базу, настройки MCP-клиента и подключения к RDP подготовьте отдельно. Токены, журналы, локальные базы и файлы обмена держите вне Git. Готовые установочные комплекты доступны в [релизах GitHub](https://github.com/serezhenkov-lab/1c-toolkit/releases).
 
 ## 2. Установите инструменты и проверьте сборку
 
