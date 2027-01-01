@@ -4,7 +4,7 @@ import unittest
 
 from query_verification import verify_document_response
 from test_query_comparison import fixture, reference
-from onec_mcp_toolkit_proxy.query_comparison import normalize_query_result
+from toolkit_support.query_comparison import normalize_query_result
 
 
 class IntegrationTests(unittest.TestCase):

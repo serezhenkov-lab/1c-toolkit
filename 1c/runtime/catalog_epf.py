@@ -150,7 +150,7 @@ def render_object(text, base, diagnostics=()):
 def render_form(text, extensions, runtime=RUNTIME, base=None, diagnostics=()):
     """Сформировать статические вызовы обработчиков и схемы по единому каталогу."""
     if base is None:
-        catalog = json.loads((RUNTIME.parents[1] / 'onec_mcp_toolkit_proxy/catalog.json').read_text(encoding='utf-8'))
+        catalog = json.loads((RUNTIME.parents[1] / 'toolkit_support/catalog.json').read_text(encoding='utf-8'))
         base = [item for item in catalog if item['scope'] == 'form']
     names = [item['name'] for item in base]
 

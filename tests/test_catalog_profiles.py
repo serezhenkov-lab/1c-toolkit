@@ -8,7 +8,12 @@ from pathlib import Path
 import re
 import unittest
 
-from onec_mcp_toolkit_proxy.consumer_registry import HOST_TOOLS
+# Independent expected public contract for a registered server executor.
+HOST_TOOLS = frozenset({
+    'execute_query', 'execute_code', 'get_metadata', 'get_event_log',
+    'get_object_by_link', 'get_link_of_object', 'find_references_to_object',
+    'get_access_rights', 'get_bsl_syntax_help',
+})
 
 
 ROOT = Path(__file__).resolve().parents[1]

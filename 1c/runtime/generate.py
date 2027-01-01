@@ -9,10 +9,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from onec_mcp_toolkit_proxy.catalog import public_schema, read_catalog
+from toolkit_support.catalog import public_schema, read_catalog
 
 catalog_epf = import_module('1c.runtime.catalog_epf')
-CATALOG = ROOT / 'onec_mcp_toolkit_proxy/catalog.json'
+CATALOG = ROOT / 'toolkit_support/catalog.json'
 GO_CATALOG = ROOT / 'go-proxy/catalog.json'
 
 RUNTIME = Path(__file__).resolve().parent
