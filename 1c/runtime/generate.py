@@ -158,6 +158,13 @@ DIAGNOSTICS = {
 CLIENT_READS = {'inspect_form'}
 
 
+def shared_bsl(runtime, file, directive):
+    body = (runtime / (file + '.bsl')).read_text(encoding='utf-8-sig').strip()
+    if '// BEGIN GENERATED' in body or '// END GENERATED' in body or re.search(r'(?m)^\s*&', body):
+        raise ValueError(f'Недопустимая граница или директива в {file}')
+    return re.sub(r'(?m)^(?=Функция |Процедура )', directive, body)
+
+
 def diagnostic_code(runtime, diagnostics, is_form):
     # Static call sites stay in BSL. The catalog only supplies schemas and dependencies.
     shared = '&НаКлиентеНаСервереБезКонтекста\n' if is_form else ''
@@ -171,10 +178,7 @@ def diagnostic_code(runtime, diagnostics, is_form):
             lines.append(f'\tЕсли Имя = "{row["name"]}" Тогда Возврат {catalog_epf._literal(value)}; КонецЕсли;')
         parts.append('\n'.join(lines + ['\tВозврат Неопределено;', 'КонецФункции']))
     for file, directive in (('diagnostic_contract', shared), ('diagnostics', '&НаСервереБезКонтекста\n' if is_form else '')):
-        body = (runtime / (file + '.bsl')).read_text(encoding='utf-8-sig').strip()
-        if '// BEGIN GENERATED' in body or '// END GENERATED' in body or re.search(r'(?m)^\s*&', body):
-            raise ValueError(f'Недопустимая граница или директива в {file}')
-        parts.append(re.sub(r'(?m)^(?=Функция |Процедура )', directive, body))
+        parts.append(shared_bsl(runtime, file, directive))
     return '\n\n'.join(parts)
 
 
@@ -192,6 +196,8 @@ def generate(text, is_form, runtime=RUNTIME, catalog=None):
         text = text[:start] + f'{header}\n\tВозврат {body};\nКонецФункции' + text[stop:]
     diagnostics = [t for t in catalog if t['scope'] == 'diagnostic' and (is_form or t['name'] not in CLIENT_READS)]
     text = catalog_epf._replace(text, 'DIAGNOSTICS', diagnostic_code(runtime, diagnostics, is_form))
+    directive = '&НаКлиентеНаСервереБезКонтекста\n' if is_form else ''
+    text = catalog_epf._replace(text, 'QUERY TABLE', shared_bsl(runtime, 'query_table', directive))
     for name, source, group, directive, export in sources(runtime):
         start, stop = method_span(text, name)
         if is_form:

@@ -109,6 +109,10 @@ func TestDVCProtectReturnedReadAcrossRestart(t *testing.T) {
 	h = open()
 	defer h.j.close()
 	r = h.routes[m.Channel]
+	expired := r.invoke(t.Context(), "execute_query", object{"query": "SELECT 1", "request_id": key, "result_format": "table"})
+	if expired["operation_id"] != req["operation_id"] || expired["status"] != "result_expired" || expired["result_format"] != nil {
+		t.Fatal(expired)
+	}
 	for _, query := range []string{"SELECT 1", "SELECT 2"} {
 		got := r.invoke(t.Context(), "execute_query", object{"query": query, "request_id": key})
 		if query == "SELECT 1" && (got["operation_id"] != req["operation_id"] || got["status"] != "result_expired") || query == "SELECT 2" && got["error"] != "request_conflict" {

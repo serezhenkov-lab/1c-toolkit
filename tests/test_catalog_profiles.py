@@ -23,6 +23,26 @@ CPP = ROOT / 'native_components/MCPHttpTransport/src/dvc.cpp'
 
 
 class CatalogProfilesTests(unittest.TestCase):
+    def test_launch_command_not_logged(self):
+        module = EPF / 'Forms/Форма/Ext/Form/Module.bsl'
+        form = module.read_text(encoding="utf-8-sig")
+        self.assertIn('ОтправитьОтветПерезапуска(Истина, ТекстОтвета)', form)
+        self.assertNotRegex(form, r'ДобавитьВЛог\([^\n]*(?:КомандаЗапуска|ТекстОтвета|ЧастьКлюча2)')
+
+    def test_query_format_is_opt_in(self):
+        catalog = json.loads((GO / 'catalog.json').read_text(encoding='utf-8'))
+        owners = [tool for tool in catalog if 'result_format' in tool['inputSchema']['properties']]
+        self.assertEqual([tool['name'] for tool in owners], ['execute_query'])
+        schema = owners[0]['inputSchema']
+        self.assertNotIn('result_format', schema['required'])
+        option = schema['properties']['result_format']
+        self.assertEqual(option['enum'], ['table'])
+        self.assertNotIn('default', option)
+        for module in (EPF / 'Ext/ObjectModule.bsl', EPF / 'Forms/Форма/Ext/Form/Module.bsl'):
+            query = self.declaration(module, r'Функция СхемаExecuteQuery\(\)(.*?)КонецФункции')
+            self.assertIn('Форматы.Добавить("table")', query)
+            self.assertIn('Свойства.Вставить("result_format"', query)
+
     def declaration(self, path, pattern):
         matches = re.findall(pattern, path.read_text(encoding='utf-8-sig'), re.S)
         self.assertEqual(len(matches), 1, f'Check the allowlist declaration in {path}: {pattern}')

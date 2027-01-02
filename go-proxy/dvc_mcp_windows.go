@@ -311,6 +311,19 @@ func (r *dvcRoute) invokeOn(ctx context.Context, name string, args object, gener
 	if r.revoked.Load() {
 		return failure("consumer_changed")
 	}
+	if format, present := args["result_format"]; present {
+		if name != "execute_query" {
+			return inputFailure("invalid_params", "Use result_format only with execute_query.")
+		}
+		out, _ := presentQuery(format, args, func(raw object) (object, error) {
+			return r.invokeRaw(ctx, name, raw, generation), nil
+		})
+		return out
+	}
+	return r.invokeRaw(ctx, name, args, generation)
+}
+
+func (r *dvcRoute) invokeRaw(ctx context.Context, name string, args object, generation string) object {
 	if name == "list_channels" {
 		if len(args) != 0 {
 			return failure("invalid_params")
