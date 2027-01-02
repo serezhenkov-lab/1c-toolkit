@@ -37,14 +37,14 @@ var agentTools = map[string]agentTool{
 	"status":           {"rdp_status", "Показывает сеансы терминала и доступные команды. Для нового действия возьмите session и next_request_id (UUIDv7). Для проверки прежнего действия используйте rdp_task_status с исходным request_id.", "", ""},
 	"task_status":      {"rdp_task_status", "Проверяет результат по прежнему request_id с актуальным session без повтора действия. wait_ms доступен для запуска 1С, проверки Toolkit и встроенного отчёта. Тайм-аут не отменяет работу.", "request_id", "session wait_ms"},
 	"list_1c":          {"rdp_list_1c", "Зарегистрированные базы и версии платформы терминала. Для разового запуска используйте registration.", "session", ""},
-	"start_1c":         {"rdp_start_1c", "Открывает Предприятие или Конфигуратор на терминале. Выберите registration из rdp_list_1c либо project. Для старой записи проекта укажите также database. Для Конфигуратора нужен 1cv8. Для проверки готовности Toolkit выберите rdp_ensure_toolkit.", "session request_id mode", "project database registration version client"},
-	"ensure_toolkit":   {"rdp_ensure_toolkit", "Для выбранной базы (registration или project) проверяет привязку Toolkit и при необходимости открывает доверенную EPF без произвольного кода. Проверьте toolkit=ready через rdp_task_status. Запущенный процесс сам по себе готовность не подтверждает.", "session request_id", "project database registration version client channel"},
+	"start_1c":         {"rdp_start_1c", "Открывает Предприятие или Конфигуратор. Укажите registration из rdp_list_1c или project (ключ либо идентификатор Harness). database выбирает базу проекта. Для designer нужен 1cv8. Готовность Toolkit проверяет rdp_ensure_toolkit.", "session request_id mode", "project database registration version client"},
+	"ensure_toolkit":   {"rdp_ensure_toolkit", "Проверяет Toolkit и при необходимости открывает доверенную EPF без произвольного кода. Укажите registration из rdp_list_1c или project (ключ либо идентификатор Harness). database выбирает базу проекта. В rdp_task_status проверьте toolkit=ready. Запуска процесса недостаточно.", "session request_id", "project database registration version client channel"},
 	"list_tasks":       {"rdp_list_tasks", "Показывает доступные в сеансе отчёты, версии и параметры для rdp_run_task. Поля без default обязательны. Для состояния конкретного запуска используйте rdp_task_status.", "session", ""},
 	"run_task":         {"rdp_run_task", "Для встроенного отчёта передайте task и count. Для зарегистрированного — task, version и parameters из rdp_list_tasks. Результат проверяйте через rdp_task_status.", "session request_id task", "count version parameters"},
 	"list_processes":   {"rdp_list_processes", "Показать только собственные запуски агента в текущем сеансе.", "session", ""},
 	"stop_process":     {"rdp_stop_process", "Запросить штатную остановку собственного демонстрационного отчёта. Не закрывает 1С.", "session request_id launch_id", ""},
-	"list":             {"rdp_list_files", "Показывает имена и размеры файлов в send, receive или logs на терминале. Для подготовки файла с SHA-256 в receive используйте rdp_find_files.", "session root", "offset limit"},
-	"read":             {"rdp_read_file", "Прочитать ограниченный фрагмент разрешённого текстового журнала в logs.", "session source", "offset limit"},
+	"list":             {"rdp_list_files", "Показывает имена и размеры файлов терминала. limit и offset считают в записях. Ноль в limit означает 100. Продолжайте с data.offset. Для SHA-256 в receive используйте rdp_find_files.", "session root", "offset limit"},
+	"read":             {"rdp_read_file", "Читает фрагмент разрешённого журнала UTF-8. Укажите имя .log без пути в logs.", "session source", "offset limit"},
 	"upload":           {"rdp_upload", "Передать файл из send на ПК в receive терминала без перезаписи. Дождитесь rdp_task_status. Повторяйте только с исходным request_id.", "session request_id source target", ""},
 	"download":         {"rdp_download", "Передаёт файл из send терминала в receive на ПК без перезаписи. Проверьте rdp_task_status. При повторе сохраните исходный request_id.", "session request_id source target", ""},
 }
@@ -75,8 +75,18 @@ func (def agentTool) schema() object {
 			props[name] = object{"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"}
 		case "parameters":
 			props[name] = object{"type": "object", "maxProperties": 3, "additionalProperties": object{"type": []string{"string", "integer", "boolean"}}}
-		case "offset", "limit":
-			props[name] = object{"type": "integer", "minimum": 0}
+		case "limit":
+			if def.name == "rdp_read_file" {
+				props[name] = object{"type": "integer", "minimum": 0, "maximum": rdpfiles.MaxRead, "description": "Байты. Ноль означает 16384."}
+			} else {
+				props[name] = object{"type": "integer", "minimum": 0, "maximum": rdpfiles.MaxList}
+			}
+		case "offset":
+			if def.name == "rdp_read_file" {
+				props[name] = object{"type": "integer", "minimum": 0, "maximum": rdpfiles.MaxLog, "description": "Байты от начала файла. Продолжайте с data.offset."}
+			} else {
+				props[name] = object{"type": "integer", "minimum": 0, "maximum": rdpfiles.MaxDirectory}
+			}
 		case "root":
 			props[name] = object{"type": "string", "enum": []string{"send", "receive", "logs"}}
 		case "project":
@@ -86,6 +96,14 @@ func (def agentTool) schema() object {
 		default:
 			props[name] = object{"type": "string", "minLength": 1, "maxLength": 255}
 		}
+	}
+	switch def.name {
+	case "rdp_ensure_toolkit":
+		props["channel"].(object)["description"] = "Канал DVC. Укажите, если его нет в настройках проекта."
+	case "rdp_stop_process":
+		props["launch_id"].(object)["description"] = "Исходный request_id своего встроенного отчёта."
+	case "rdp_type_test_digits":
+		props["launch_id"].(object)["description"] = "request_id активного запуска rdp_ensure_toolkit."
 	}
 	schema := object{"type": "object", "properties": props, "required": strings.Fields(def.required), "additionalProperties": false}
 	if m := strings.TrimPrefix(def.name, "rdp_"); rdplink.FormMethod(m) {

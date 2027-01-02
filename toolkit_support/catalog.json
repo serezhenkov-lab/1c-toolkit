@@ -93,7 +93,8 @@
             }
           ],
           "default": null,
-          "title": "Params"
+          "title": "Params",
+          "description": "Keys omit &. Use YYYY-MM-DDTHH:MM:SS for dates."
         },
         "limit": {
           "anyOf": [
@@ -534,7 +535,8 @@
             }
           ],
           "default": null,
-          "title": "Metadata Type"
+          "title": "Metadata Type",
+          "description": "Full metadata names. If none resolve, this filter is skipped."
         },
         "user": {
           "anyOf": [
@@ -1157,7 +1159,8 @@
             "$ref": "#/$defs/HighlightRectItem"
           },
           "title": "HighlightRectsParam",
-          "type": "array"
+          "type": "array",
+          "maxItems": 20
         },
         "RegionParams": {
           "properties": {
@@ -1646,7 +1649,8 @@
           "title": "Request Id",
           "type": "string",
           "minLength": 1,
-          "maxLength": 128
+          "maxLength": 128,
+          "description": "Choose one stable key per operation on this channel."
         },
         "code": {
           "title": "Code",
@@ -1748,7 +1752,7 @@
   },
   {
     "name": "inspect_document",
-    "description": "Inspect one document by e1cib link for flags, table counts and movements in balance accumulation registers. Select numeric resources, relevant dimensions and units. For details of one register pass expected_version from scope.version. Check coverage and truncation. Document version alone cannot prove movements stayed unchanged.",
+    "description": "Inspect a document by e1cib link for flags, table counts and balance movements. Use full register names, numeric resources, dimensions and units. For details select one register and pass scope.version as expected_version to detect document changes. Check coverage and truncation. Movements can change independently.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1830,7 +1834,8 @@
         "limit": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 100
+          "maximum": 100,
+          "description": "Group limit across registers. Details have a separate 20-row cap."
         }
       },
       "required": [
@@ -1969,7 +1974,8 @@
         },
         "params": {
           "type": "object",
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "Keys omit &. Use YYYY-MM-DDTHH:MM:SS for dates."
         }
       },
       "required": [
@@ -1996,7 +2002,7 @@
   },
   {
     "name": "get_background_jobs",
-    "description": "Read visible 1C background job runs by start time in session time [start,end), up to 31 days. Use YYYY-MM-DDTHH:MM:SS. Filter by job_id, exact method or scheduled_id. Use next_offset for more runs. Does not launch jobs.",
+    "description": "Read visible 1C job runs by start time in session time [start,end), up to 31 days. Use YYYY-MM-DDTHH:MM:SS. Supply at least one of job_id, exact method or scheduled_id. Use next_offset for more runs. Does not launch jobs.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2018,12 +2024,14 @@
         "scheduled_id": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 36
+          "maxLength": 36,
+          "description": "UUID of the scheduled job that triggered the runs."
         },
         "job_id": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 36
+          "maxLength": 36,
+          "description": "UUID of one background job run."
         },
         "state": {
           "type": "string",
@@ -2147,12 +2155,14 @@
         },
         "dcs_source": {
           "type": "string",
-          "enum": ["list", "report"]
+          "enum": ["list", "report"],
+          "description": "Requires instance_id. Omit element."
         },
         "element": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 100
+          "maxLength": 100,
+          "description": "Internal element name. Requires instance_id to inspect a branch."
         },
         "limit": {
           "type": "integer",

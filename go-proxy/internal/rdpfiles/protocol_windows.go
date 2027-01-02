@@ -220,13 +220,13 @@ func (r Request) validView(v Result) bool {
 		if limit == 0 {
 			limit = MaxRead
 		}
-		return v.Size <= maxLog && len(v.Files) == 0 && len(v.Text) <= limit && v.Offset == r.Offset+int64(len(v.Text)) &&
+		return v.Size <= MaxLog && len(v.Files) == 0 && len(v.Text) <= limit && v.Offset == r.Offset+int64(len(v.Text)) &&
 			(!v.More || len(v.Text) > 0) && !unsafeLog.MatchString(v.Text)
 	}
 	if limit == 0 {
 		limit = MaxList
 	}
-	if v.Text != "" || v.Size > maxDirectory || len(v.Files) > limit || v.Offset != min(v.Size, r.Offset+int64(len(v.Files))) {
+	if v.Text != "" || v.Size > MaxDirectory || len(v.Files) > limit || v.Offset != min(v.Size, r.Offset+int64(len(v.Files))) {
 		return false
 	}
 	for _, e := range v.Files {

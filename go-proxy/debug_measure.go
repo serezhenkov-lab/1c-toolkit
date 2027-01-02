@@ -382,7 +382,11 @@ func (s *dbgsSession) stopMeasure(ctx context.Context) (object, error) {
 func measureTools() []*mcp.Tool {
 	tool := func(name, desc string, props object) *mcp.Tool {
 		if name != "start" {
-			props["measurement_id"] = object{"type": "string", "format": "uuid", "description": "If supplied, reject stale requests for another measurement."}
+			hint := "If supplied, reject stale requests for another measurement."
+			if name == "results" {
+				hint = "Omit for the current profile. Pass its ID or a saved profile ID."
+			}
+			props["measurement_id"] = object{"type": "string", "format": "uuid", "description": hint}
 		}
 		return &mcp.Tool{Name: "debug_measure_" + name, Description: desc, InputSchema: object{"type": "object", "properties": props, "additionalProperties": false}}
 	}

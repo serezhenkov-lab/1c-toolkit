@@ -6,8 +6,16 @@ import (
 	"errors"
 	"unicode/utf8"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// Other tools share the constraints, but only submission asks for a new key.
+func requestKeySchema(index map[string]*definition) *jsonschema.Schema {
+	key := *index["execute_code_operation"].ValidationSchema.Properties["request_id"]
+	key.Description = ""
+	return &key
+}
 
 // The request key has the submission contract; the response is exactly the
 // same receipt as get_operation. This tool never enters the executor catalog.
@@ -17,7 +25,7 @@ func operationLookupTool(index map[string]*definition) *mcp.Tool {
 		Description: "Look up the original request_id on this channel if operation_id is missing. This only reads the journal. A missing record does not authorize a retry.",
 		InputSchema: object{
 			"type": "object", "additionalProperties": false, "required": []string{"request_id"},
-			"properties": object{"request_id": index["execute_code_operation"].ValidationSchema.Properties["request_id"]},
+			"properties": object{"request_id": requestKeySchema(index)},
 		},
 		OutputSchema: index["get_operation"].OutputSchema,
 	}

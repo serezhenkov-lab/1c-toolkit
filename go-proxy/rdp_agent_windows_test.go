@@ -23,6 +23,27 @@ import (
 	"toolkit-proxy/internal/rdpterminal"
 )
 
+func TestAgentFilePageSchemas(t *testing.T) {
+	for _, tc := range []struct {
+		method        string
+		limit, offset int
+	}{
+		{"list", 100, 10000},
+		{"read", 16384, 8388608},
+	} {
+		props := agentTools[tc.method].schema()["properties"].(object)
+		for field, max := range map[string]int{"limit": tc.limit, "offset": tc.offset} {
+			s := props[field].(object)
+			if s["minimum"] != 0 || s["maximum"] != max {
+				t.Fatalf("%s.%s: %v", tc.method, field, s)
+			}
+			if tc.method == "read" && !strings.Contains(fmt.Sprint(s["description"]), "Байты") {
+				t.Fatalf("missing byte units for %s", field)
+			}
+		}
+	}
+}
+
 type rdpRig struct {
 	serve    func(context.Context, net.Conn, *rdplink.Peer) error
 	h        *agentHub

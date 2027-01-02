@@ -59,6 +59,7 @@ class CatalogGenerationTests(unittest.TestCase):
         catalog = gen.read_catalog(self.source)
         query = next(t for t in catalog if t['name'] == 'execute_query')
         query['description'] = 'Запрос с параметром "Код"'
+        query['inputSchema']['properties']['params']['description'] = 'Имя без "&"'
         self.source.write_text(json.dumps(catalog, ensure_ascii=False), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'form.bsl'):
             self.sync(check=True)
@@ -66,8 +67,11 @@ class CatalogGenerationTests(unittest.TestCase):
         self.sync(check=True)
         proxy = {t['name']: t for t in gen.read_catalog(self.go)}
         self.assertEqual(proxy['execute_query']['description'], query['description'])
+        self.assertEqual(proxy['execute_query']['inputSchema']['properties']['params']['description'],
+                         'Имя без "&"')
         for path, suffix in ((self.form, ''), (self.obj, ' Экспорт')):
             text = path.read_text(encoding='utf-8-sig')
+            self.assertIn('ВходнаяСхема.properties.params.Вставить("description", "Имя без ""&""");', text)
             self.assertIn('Функция ОписаниеToolExecuteQuery()' + suffix +
                           '\n\tВозврат "Запрос с параметром ""Код""";\nКонецФункции', text)
 
