@@ -137,6 +137,13 @@
           ],
           "default": false,
           "title": "Include Schema"
+        },
+        "result_format": {
+          "type": "string",
+          "enum": [
+            "table"
+          ],
+          "description": "Optional compact rows. For table v1 zip columns with each row. In ref_columns fields replace non-null indexes with the full reference before reuse. Check result_format for JSON fallback."
         }
       },
       "required": [
@@ -175,7 +182,36 @@
                 "string",
                 "null"
               ],
-              "description": "JSON value, or encoded text in Python TOON mode."
+              "description": "Rows, positional rows for table v1, or legacy encoded text."
+            },
+            "result_format": {
+              "enum": [
+                "table",
+                "json"
+              ]
+            },
+            "table_version": {
+              "type": "integer",
+              "const": 1
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "ref_columns": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "format_reason": {
+              "type": "string"
             },
             "schema": {
               "type": [

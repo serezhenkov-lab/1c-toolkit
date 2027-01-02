@@ -151,6 +151,18 @@ func (d *definition) prepare(args object) object {
 }
 
 func (d *definition) execute(ctx context.Context, l *lane, j *journal, args object) (object, error) {
+	if format, present := args["result_format"]; present {
+		if d.Name != "execute_query" {
+			return inputFailure("invalid_params", "Use result_format only with execute_query."), nil
+		}
+		return presentQuery(format, args, func(raw object) (object, error) {
+			return d.executeRaw(ctx, l, j, raw)
+		})
+	}
+	return d.executeRaw(ctx, l, j, args)
+}
+
+func (d *definition) executeRaw(ctx context.Context, l *lane, j *journal, args object) (object, error) {
 	if args == nil {
 		args = object{}
 	}

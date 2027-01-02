@@ -67,8 +67,21 @@ func TestReportModes(t *testing.T) {
 			term := r.h.terminals["lab"]
 			sid, _ := r.connect(t, 11)
 			code, wire := r.rpc("/mcp/rdp?terminal=lab", term.peer.Token, "tools/list", "{}")
-			if code != 200 || !strings.Contains(wire, "rdp_list_tasks") || strings.Contains(wire, "rdp_run_task") != item.run || strings.Contains(wire, "rdp_upload") != item.run {
-				t.Fatal(wire)
+			// A description may refer to a command unavailable in observe mode.
+			var catalog struct {
+				Result struct {
+					Tools []struct{ Name string }
+				}
+			}
+			if err := json.Unmarshal([]byte(wire), &catalog); code != 200 || err != nil {
+				t.Fatalf("tools/list: HTTP %d, decode: %v", code, err)
+			}
+			visible := make(map[string]bool)
+			for _, tool := range catalog.Result.Tools {
+				visible[tool.Name] = true
+			}
+			if !visible["rdp_list_tasks"] || visible["rdp_run_task"] != item.run || visible["rdp_upload"] != item.run {
+				t.Fatalf("unexpected tools: %v", visible)
 			}
 			if term.status()["sessions"].([]object)[0]["access_mode"] != item.want {
 				t.Fatal("mode")

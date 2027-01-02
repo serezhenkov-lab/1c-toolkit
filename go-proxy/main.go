@@ -355,72 +355,7 @@ func run() error {
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, 200, laneFor(r).channelStatus())
 	})
-	mux.HandleFunc("/api/{tool}", func(w http.ResponseWriter, r *http.Request) {
-		name := r.PathValue("tool")
-		d := index[name]
-		if d == nil || name == "get_operation" || name == "execute_code_operation" {
-			http.NotFound(w, r)
-			return
-		}
-		a := object{}
-		if r.Method == "GET" && name == "get_metadata" {
-			for k, vs := range r.URL.Query() {
-				if k == "channel" {
-					continue
-				}
-				v := vs[0]
-				switch k {
-				case "sections", "meta_type":
-					var values []any
-					for _, value := range vs {
-						for _, part := range strings.Split(value, ",") {
-							if clean := strings.TrimSpace(part); clean != "" {
-								values = append(values, clean)
-							}
-						}
-					}
-					if len(values) > 0 {
-						a[k] = values
-					}
-				case "limit", "offset", "types_offset", "types_limit":
-					n, err := strconv.Atoi(v)
-					if err != nil {
-						http.Error(w, "invalid integer", 400)
-						return
-					}
-					a[k] = float64(n)
-				default:
-					a[k] = v
-				}
-			}
-		} else if r.Method == "POST" {
-			if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
-				writeJSON(w, 415, failure("Content-Type must be application/json"))
-				return
-			}
-			if r.ContentLength != 0 {
-				dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<20))
-				dec.UseNumber()
-				if dec.Decode(&a) != nil || dec.Decode(new(any)) != io.EOF {
-					http.Error(w, "invalid JSON", 400)
-					return
-				}
-			}
-		} else {
-			w.WriteHeader(405)
-			return
-		}
-		out, e := d.execute(r.Context(), laneFor(r), j, a)
-		if e != nil {
-			writeJSON(w, 500, failure(e.Error()))
-			return
-		}
-		if msg, _ := out["error"].(string); strings.HasPrefix(msg, "invalid_params") {
-			writeJSON(w, 422, out)
-			return
-		}
-		writeJSON(w, 200, out)
-	})
+	mountREST(mux, laneFor, index, j)
 	connector := channelConnector{registry: registry, dormant: cfg.dormantDVC, protected: dvc, removal: removal, local: mux}
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, e := net.SplitHostPort(r.Host)
@@ -552,4 +487,73 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func mountREST(mux *http.ServeMux, laneFor func(*http.Request) *lane, index map[string]*definition, j *journal) {
+	mux.HandleFunc("/api/{tool}", func(w http.ResponseWriter, r *http.Request) {
+		name := r.PathValue("tool")
+		d := index[name]
+		if d == nil || name == "get_operation" || name == "execute_code_operation" {
+			http.NotFound(w, r)
+			return
+		}
+		a := object{}
+		if r.Method == "GET" && name == "get_metadata" {
+			for k, vs := range r.URL.Query() {
+				if k == "channel" {
+					continue
+				}
+				v := vs[0]
+				switch k {
+				case "sections", "meta_type":
+					var values []any
+					for _, value := range vs {
+						for _, part := range strings.Split(value, ",") {
+							if clean := strings.TrimSpace(part); clean != "" {
+								values = append(values, clean)
+							}
+						}
+					}
+					if len(values) > 0 {
+						a[k] = values
+					}
+				case "limit", "offset", "types_offset", "types_limit":
+					n, err := strconv.Atoi(v)
+					if err != nil {
+						http.Error(w, "invalid integer", 400)
+						return
+					}
+					a[k] = float64(n)
+				default:
+					a[k] = v
+				}
+			}
+		} else if r.Method == "POST" {
+			if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+				writeJSON(w, 415, failure("Content-Type must be application/json"))
+				return
+			}
+			if r.ContentLength != 0 {
+				dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<20))
+				dec.UseNumber()
+				if dec.Decode(&a) != nil || dec.Decode(new(any)) != io.EOF {
+					http.Error(w, "invalid JSON", 400)
+					return
+				}
+			}
+		} else {
+			w.WriteHeader(405)
+			return
+		}
+		out, e := d.execute(r.Context(), laneFor(r), j, a)
+		if e != nil {
+			writeJSON(w, 500, failure(e.Error()))
+			return
+		}
+		if msg, _ := out["error"].(string); strings.HasPrefix(msg, "invalid_params") {
+			writeJSON(w, 422, out)
+			return
+		}
+		writeJSON(w, 200, out)
+	})
 }
