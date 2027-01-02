@@ -30,6 +30,17 @@ class ThreadInfo(ctypes.Structure):
 
 
 def focused_window(pid):
+    # Layout can still be switching tabs when the client creates the marker.
+    until = time.monotonic() + 5
+    while time.monotonic() < until:
+        hwnd = find_focus(pid)
+        if hwnd:
+            return hwnd
+        time.sleep(.05)
+    raise RuntimeError("No focus in the test client")
+
+
+def find_focus(pid):
     threads = []
 
     def collect(hwnd, _):
@@ -44,7 +55,7 @@ def focused_window(pid):
         if ctypes.windll.user32.GetGUIThreadInfo(thread, ctypes.byref(info)) and info.focus:
             if win32process.GetWindowThreadProcessId(info.focus)[1] == pid:
                 return info.focus
-    raise RuntimeError("No focus in the test client")
+    return None
 
 
 def build(work, env):
@@ -65,6 +76,18 @@ def build(work, env):
     КонецЕсли;
     """ + point)
     probe = (HERE / "probe.bsl").read_text(encoding="utf-8-sig")
+    # Keep the unmodified baseline measurable. Only instrument the new write boundary.
+    write = 'ХранилищеОбщихНастроек.Сохранить("MCPToolkit", Ключ, Текст);'
+    if write in text:
+        text = stand.replace(text, write, """Если Ключ = "АдресСервера" И Текст = "http://127.0.0.1:6139" Тогда
+            ВызватьИсключение "Имитированный отказ второго ключа";
+        КонецЕсли;
+        ХранилищеОбщихНастроек.Сохранить("MCPToolkit", "ПроверкаЗаписей138", Записей138() + 1);
+        """ + write)
+        probe += "\n" + (HERE / "rules.bsl").read_text(encoding="utf-8-sig")
+        probe = stand.replace(probe, "НачатьПоля138();", "ПроверитьПравила138();\n\t\tНачатьПоля138();")
+    text = '&НаКлиенте\nПерем Поля138;\n' + text
+    probe += "\n" + (HERE / "fields.bsl").read_text(encoding="utf-8-sig")
     module.write_text((text + "\n" + probe).replace("@WORK@", str(work)), encoding="utf-8-sig")
     subprocess.run([stand.BIN / "1cv8.exe", "DESIGNER", "/F", work / "qa1", "/N", stand.USER,
                     *stand.QUIET, "/LoadExternalDataProcessorOrReportFromFiles", src / "MCPToolkit.xml",
@@ -90,15 +113,64 @@ def exercise(work, env, key, endpoint):
 
     with subprocess.Popen(cmd, cwd=work, env=env, startupinfo=stand.HIDDEN) as child:
         try:
+            if key == "fields":
+                for field, target in (("channel", "dev138"), ("folder", "file://" + str(work / "путь 138")),
+                                      ("http", "http://127.0.0.1:6138"), ("password", "Test138"),
+                                      ("token", "Test138"), ("key", "Test138"), ("port", "6138"),
+                                      ("interval", "138")):
+                    wait(field + ".focus")
+                    hwnd = focused_window(child.pid)
+                    # In the first editor, leave a gap and insert into it after a redraw.
+                    if field == "channel":
+                        for char in target[:-2] + target[-1]:
+                            post(0x102, ord(char))
+                            time.sleep(.22)
+                        post(0x100, 37)
+                        post(0x101, 37, 0xC0000001)
+                        (work / "fields.middle").touch()
+                        wait("redrawn")
+                        target = target[-2]
+                    for char in target:
+                        post(0x102, ord(char))
+                    start = time.monotonic()
+                    (work / (key + "." + field + ".typed")).touch()
+                    wait(field + ".checked")
+                    elapsed = time.monotonic() - start
+                    print(field, round(elapsed, 3), flush=True)
+                    if field in ("channel", "folder", "http") and elapsed > 2:
+                        raise RuntimeError(f"{field}: storage check exceeded two seconds")
+                wait("ok")
+                failures = sorted(path.name for path in work.glob("fields.*_error"))
+                if failures:
+                    raise RuntimeError(f"Editor checks failed: {failures}")
+                child.wait(timeout=25)
+                return
             if not key.endswith("x"):
                 wait("focus")
                 hwnd = focused_window(child.pid)
                 target = "file://" + str(work / "новый путь") if key.startswith("f") else "dev116-main"
+                if key.startswith("h"):
+                    target = "http://127.0.0.1:6138"
                 if key == "ce":
                     target = "ошибка!"
                 # Leave the penultimate character out. Insert it at the same caret after refresh.
                 for char in (target[:-2] + target[-1] if key.endswith("p") else target):
                     post(0x102, ord(char))  # WM_CHAR, no clipboard or foreground window
+                if key.endswith("a"):
+                    started = time.monotonic()
+                    time.sleep(1.55)
+                    (work / (key + ".typed")).touch()
+                    wait("snapshot")
+                    elapsed = time.monotonic() - started
+                    snapshot = json.loads((work / (key + ".json")).read_text(encoding="utf-8-sig"))
+                    print(key, elapsed, snapshot, flush=True)
+                    if (elapsed > 2 or not snapshot["focus"] or snapshot["editor"] != target
+                            or snapshot["stored"] != target or snapshot["refreshed"] != target
+                            or (key == "fa" and snapshot["folder"] != target[7:])
+                            or (key == "ha" and snapshot["http"] != target)):
+                        raise RuntimeError(f"{key}: editor or saved route mismatch before Tab")
+                    child.wait(timeout=25)
+                    return
                 time.sleep(.35)
                 if key.endswith(("p", "t")):
                     vk = 37 if key.endswith("p") else 9  # Left or Tab
@@ -150,7 +222,9 @@ def main():
                            "-journal-copy", work / "journal/operations.sqlite3"], env=env, cwd=work,
                           creationflags=subprocess.CREATE_NO_WINDOW) as proxy:
         try:
-            for case in ("cp", "ct", "fp", "ft", "ce"):
+            exercise(work, env, "fields", None)
+            exercise(work, env, "fieldsx", None)
+            for case in ("ca", "fa", "ha", "cp", "ct", "fp", "ft", "ce"):
                 for key in (case, case + "x"):
                     if proxy.poll() is not None:
                         raise RuntimeError("Stand proxy exited")

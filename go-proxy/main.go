@@ -437,6 +437,15 @@ func run() error {
 	defer server.Close()
 	go func() { fail <- server.Serve(listen) }()
 	log.Printf("MCP listening on %s", listen.Addr())
+	monitorReason := ""
+	switch {
+	case !cfg.Monitor.Enabled:
+		monitorReason = "монитор выключен"
+	case monitor == nil:
+		monitorReason = "монитор не запустился"
+	}
+	stopTray := startProxyTray(ctx, listen.Addr().(*net.TCPAddr).Port, monitorReason, cancel)
+	defer stopTray()
 	select {
 	case <-ctx.Done():
 		return nil
