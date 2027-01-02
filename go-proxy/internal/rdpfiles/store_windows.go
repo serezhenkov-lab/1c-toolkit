@@ -29,8 +29,8 @@ const (
 	ChunkSize    = 128 << 10
 	MaxRead      = 16 << 10
 	MaxList      = 100
-	maxLog       = 8 << 20
-	maxDirectory = 10000
+	MaxLog       = 8 << 20
+	MaxDirectory = 10000
 	maxRecords   = 4096
 )
 
@@ -263,9 +263,9 @@ func (r Request) valid() bool {
 	switch r.Op {
 	case "list":
 		return (r.Root == "logs" || r.Root == "send" || r.Root == "receive") && r.Source == "" &&
-			r.Target == "" && r.ID == "" && r.Limit <= MaxList && r.Offset <= maxDirectory
+			r.Target == "" && r.ID == "" && r.Limit <= MaxList && r.Offset <= MaxDirectory
 	case "read":
-		return r.Root == "logs" && allowed(r.Source, true) && r.Target == "" && r.ID == "" && r.Limit <= MaxRead && r.Offset <= maxLog
+		return r.Root == "logs" && allowed(r.Source, true) && r.Target == "" && r.ID == "" && r.Limit <= MaxRead && r.Offset <= MaxLog
 	case "upload", "download":
 		return r.Root == "" && r.ID != "" && len(r.ID) <= 128 && utf8.ValidString(r.ID) &&
 			allowed(r.Source, false) && allowed(r.Target, false) && strings.EqualFold(filepath.Ext(r.Source), filepath.Ext(r.Target)) &&
@@ -287,11 +287,11 @@ func (d *directory) names() ([]string, error) {
 	}
 	f := os.NewFile(uintptr(h), "rdpdir")
 	defer f.Close()
-	names, err := f.Readdirnames(maxDirectory + 1)
+	names, err := f.Readdirnames(MaxDirectory + 1)
 	if err != nil && err != io.EOF {
 		return nil, ErrIO
 	}
-	if len(names) > maxDirectory {
+	if len(names) > MaxDirectory {
 		return nil, ErrQuota
 	}
 	return names, nil
@@ -348,10 +348,10 @@ func (s *Store) readLog(r Request) (Result, error) {
 	}
 	defer f.Close()
 	i, err := info(f)
-	if err != nil || sizeOf(i) > maxLog {
+	if err != nil || sizeOf(i) > MaxLog {
 		return Result{}, ErrDenied
 	}
-	data, err := io.ReadAll(io.LimitReader(f, maxLog+1))
+	data, err := io.ReadAll(io.LimitReader(f, MaxLog+1))
 	if err != nil || int64(len(data)) != sizeOf(i) || i.NumberOfLinks != 1 || !utf8.Valid(data) ||
 		bytes.IndexByte(data, 0) >= 0 || unsafeLog.Match(data) {
 		return Result{}, ErrDenied

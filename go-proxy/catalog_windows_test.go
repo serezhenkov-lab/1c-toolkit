@@ -106,6 +106,7 @@ func catalogRoute(t *testing.T, tools []*mcp.Tool, defs map[string]*definition, 
 		}
 		if via == routeDVC && (name == "execute_query" || name == "get_metadata") {
 			key := catalogObject(t, defs["execute_code_operation"].ValidationSchema.Properties["request_id"])
+			delete(key, "description")
 			if key["minLength"] != float64(1) || key["maxLength"] != float64(128) || key["type"] != "string" {
 				t.Fatalf("unexpected DVC request_id constraints: %v", key)
 			}
@@ -387,6 +388,23 @@ func TestCatalogExtension(t *testing.T) {
 
 func TestCatalogFormOnly(t *testing.T) {
 	testFormOnlyCommand(t, "get_screenshot", object{"target": "toolkit"}, object{"target": "invalid"})
+}
+
+func TestCatalogHighlightRectLimit(t *testing.T) {
+	defs, err := loadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rects []any
+	for i := 0; i < 21; i++ {
+		rects = append(rects, object{"x": i * 2, "y": 0, "width": 1, "height": 1})
+	}
+	for _, n := range []int{20, 21} {
+		failure := defs["get_screenshot"].prepare(object{"highlight_rects": rects[:n]})
+		if (failure == nil) != (n == 20) {
+			t.Fatalf("rectangles=%d: %v", n, failure)
+		}
+	}
 }
 
 func TestCatalogDiagnosticsFollowLiveForm(t *testing.T) {

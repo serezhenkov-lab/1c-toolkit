@@ -50,6 +50,10 @@ func TestOperationLookupLocal(t *testing.T) {
 			}
 			schema := catalogObject(t, tool.InputSchema)
 			keySchema := catalogObject(t, defs["execute_code_operation"].ValidationSchema.Properties["request_id"])
+			if keySchema["description"] == nil {
+				t.Fatal("missing submission key hint")
+			}
+			delete(keySchema, "description")
 			if !reflect.DeepEqual(schema["properties"], object{"request_id": keySchema}) ||
 				!reflect.DeepEqual(schema["required"], []any{"request_id"}) || schema["additionalProperties"] != false {
 				t.Fatal(schema)

@@ -58,7 +58,7 @@ def _base_registration(text, tool, server):
         variants = [v for v in props.get('anyOf', []) if v.get('type') != 'null']
         if len(variants) == 1:
             props = {**variants[0], **props}
-        for key in ('minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems', 'default'):
+        for key in ('description', 'minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems', 'default'):
             if props.get(key) is not None:
                 yield f'\t\tВходнаяСхема.properties.{field}.Вставить("{key}", {_literal(props[key])});'
     description = f'ОписаниеTool{suffix}()'

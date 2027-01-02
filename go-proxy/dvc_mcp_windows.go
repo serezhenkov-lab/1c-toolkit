@@ -237,7 +237,7 @@ func (r *dvcRoute) mcpServer(names []string, generation string) *toolRegistratio
 			id["description"] = "Canonical nonzero operation UUID in lowercase"
 		}
 		if name == "execute_query" || name == "get_metadata" {
-			schema["properties"].(object)["request_id"] = r.h.index["execute_code_operation"].ValidationSchema.Properties["request_id"]
+			schema["properties"].(object)["request_id"] = requestKeySchema(r.h.index)
 		}
 		tool := &mcp.Tool{Name: name, Description: description, InputSchema: schema, OutputSchema: output}
 		if name == "get_operation_by_request_id" {
