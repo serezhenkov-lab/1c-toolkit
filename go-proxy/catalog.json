@@ -2073,6 +2073,23 @@
         "start",
         "end"
       ],
+      "anyOf": [
+        {
+          "required": [
+            "job_id"
+          ]
+        },
+        {
+          "required": [
+            "method"
+          ]
+        },
+        {
+          "required": [
+            "scheduled_id"
+          ]
+        }
+      ],
       "additionalProperties": false
     },
     "outputSchema": {

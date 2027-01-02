@@ -13,6 +13,42 @@ import (
 var guidHex = regexp.MustCompile("^[0-9a-fA-F]{32}$")
 var logDate = regexp.MustCompile("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$")
 
+// Only for rejections before dispatch. Never infer this flag from a reply.
+func inputFailure(code, hint string) object {
+	return object{"success": false, "error": code, "dispatched": false, "hint": hint}
+}
+
+// Keep the 1C error codes. Check only combinations that the diagnostic
+// handler rejects, leaving context-sensitive validation to the infobase.
+func diagnosticInputs(name string, a object) object {
+	switch name {
+	case "inspect_form":
+		if a["dcs_source"] != nil && (a["instance_id"] == nil || a["element"] != nil) {
+			return inputFailure("invalid_projection", "For dcs_source supply instance_id and omit element.")
+		}
+	case "compare_objects":
+		switch {
+		case a["table"] != nil && a["register"] != nil:
+			return inputFailure("invalid_projection", "Choose either table or register. Omit both for headers.")
+		case (a["mode"] == "live") != (a["left"] != nil):
+			return inputFailure("invalid_projection", "For live mode supply left. Otherwise omit it.")
+		case (a["mode"] == "baseline") != (a["baseline"] != nil):
+			return inputFailure("invalid_projection", "For baseline mode supply baseline. Otherwise omit it.")
+		case (a["match"] == "key") != (a["key"] != nil):
+			return inputFailure("invalid_projection", "Supply key for match=key. Omit it for multiset.")
+		}
+	case "inspect_document":
+		if regs, ok := a["registers"].([]any); ok && len(regs) > 1 {
+			for _, entry := range regs {
+				if reg, ok := entry.(object); ok && reg["details"] != nil {
+					return inputFailure("select_one_register", "Select one register per request when asking for details.")
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func reference(v any) error {
 	data, ok := v.(map[string]any)
 	if !ok || data["_objectRef"] != true {

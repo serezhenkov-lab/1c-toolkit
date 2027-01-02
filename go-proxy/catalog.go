@@ -113,9 +113,18 @@ func (d *definition) prepare(args object) object {
 	}
 	if err := d.compiled.Validate(schemaInstance(args)); err != nil {
 		if d.Scope == "diagnostic" {
+			if d.Name == "get_background_jobs" && args["start"] != nil && args["end"] != nil &&
+				args["job_id"] == nil && args["method"] == nil && args["scheduled_id"] == nil {
+				return inputFailure("job_filter_required", "Supply job_id, exact method or scheduled_id. State alone is insufficient.")
+			}
 			return failure("invalid_params")
 		}
 		return failure("invalid_params: " + err.Error())
+	}
+	if d.Scope == "diagnostic" {
+		if invalid := diagnosticInputs(d.Name, args); invalid != nil {
+			return invalid
+		}
 	}
 	for key, s := range d.ValidationSchema.Properties {
 		if _, ok := args[key]; !ok && len(s.Default) > 0 {
