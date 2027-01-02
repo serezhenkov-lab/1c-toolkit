@@ -28,7 +28,7 @@
 
 ## Связанные материалы
 
-[Проверки](TASK-046/evidence/diagnostics.md#task-049) · [Примеры](../../../../docs/agent-diagnostics.md) · [Навык](../../../../skills/toolkit-diagnostics/SKILL.md)
+[Проверки](TASK-046/evidence/diagnostics.md#task-049) · [Примеры](../../../../../docs/agent-diagnostics.md) · [Навык](../../../../../skills/toolkit-diagnostics/SKILL.md)
 
 [План](../tasks.md#task-049) · [Сценарии](../specs/agent-diagnostics/spec.md#form) · [Общие условия](../specs/agent-diagnostics/spec.md#common)
 
