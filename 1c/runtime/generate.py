@@ -142,8 +142,8 @@ def go_catalog(entries):
             # A legacy caller still receives the specific explanation from Go.
             item['validationSchema'] = deepcopy(item['inputSchema'])
             item['inputSchema']['properties']['mode']['enum'] = ['deny', 'ask']
-            item['description'] = ('Set deny or ask for this Toolkit session. To allow dangerous '
-                                   'operations for the session, select the mode in the 1C form.')
+            item['description'] = ('Set deny or ask on the connected 1C form only when requested. '
+                                   'This route cannot grant session_allow. The user can select that mode in the form.')
     return json.dumps(tools, ensure_ascii=False, indent=2, allow_nan=False) + '\n'
 
 
@@ -182,6 +182,14 @@ def generate(text, is_form, runtime=RUNTIME, catalog=None):
     if catalog is None:
         catalog = read_catalog()
     base = [t for t in catalog if t['scope'] == 'form']
+    # Встроенный MCP и подсказки формы используют одни и те же функции.
+    # Сохраняем их сигнатуры, включая Экспорт в модуле объекта.
+    for tool in base:
+        name = 'ОписаниеTool' + ''.join(part.capitalize() for part in tool['name'].split('_'))
+        start, stop = method_span(text, name)
+        header = text[start:stop].split('\n', 1)[0]
+        body = catalog_epf._literal(tool['description'])
+        text = text[:start] + f'{header}\n\tВозврат {body};\nКонецФункции' + text[stop:]
     diagnostics = [t for t in catalog if t['scope'] == 'diagnostic' and (is_form or t['name'] not in CLIENT_READS)]
     text = catalog_epf._replace(text, 'DIAGNOSTICS', diagnostic_code(runtime, diagnostics, is_form))
     for name, source, group, directive, export in sources(runtime):

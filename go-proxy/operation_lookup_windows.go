@@ -14,7 +14,7 @@ import (
 func operationLookupTool(index map[string]*definition) *mcp.Tool {
 	return &mcp.Tool{
 		Name:        "get_operation_by_request_id",
-		Description: "Read an existing operation by its original request_id without dispatching a command",
+		Description: "Look up the original request_id on this channel if operation_id is missing. This only reads the journal. A missing record does not authorize a retry.",
 		InputSchema: object{
 			"type": "object", "additionalProperties": false, "required": []string{"request_id"},
 			"properties": object{"request_id": index["execute_code_operation"].ValidationSchema.Properties["request_id"]},

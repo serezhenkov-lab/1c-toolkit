@@ -17,14 +17,14 @@ import (
 )
 
 var embeddedDebugTools = []struct{ name, description string }{
-	{"debug_status", "Check debugging availability for this 1C session and target type."},
-	{"debug_attach", "Attach to the selected debug target of this 1C session."},
-	{"debug_set_breakpoint", "Set a breakpoint in a common module of the main configuration."},
-	{"debug_wait_for_stop", "Wait up to 20 seconds for the attached target to stop."},
+	{"debug_status", "Check whether this 1C debug target is available or already attached. Omit target_type for client code. Does not attach."},
+	{"debug_attach", "Attach to this 1C session before breakpoints or profiling. Omit target_type for the client or choose a server type advertised here."},
+	{"debug_set_breakpoint", "Set or replace the breakpoint after attachment. Use the main configuration common module UUID as object_id and a 1-based line number."},
+	{"debug_wait_for_stop", "Wait up to 20 seconds for a debugger stop on the attached target. Check the returned frame and breakpoint match. This does not trigger the scenario."},
 	{"debug_get_call_stack", "Read the stopped call stack with the innermost frame first."},
 	{"debug_get_variables", "Read local variables of the stopped frame."},
-	{"debug_continue", "Continue the stopped target."},
-	{"debug_clear_breakpoint", "Remove the breakpoint."},
+	{"debug_continue", "Resume the stopped target and stay attached."},
+	{"debug_clear_breakpoint", "Remove the current breakpoint. Use debug_continue to resume a stopped target."},
 	{"debug_detach", "Remove the breakpoint, resume the target if stopped, and detach."},
 }
 
