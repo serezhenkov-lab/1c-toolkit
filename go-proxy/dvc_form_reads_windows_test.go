@@ -187,7 +187,7 @@ func TestDVCFormReadDispatch(t *testing.T) {
 		{"compare_objects", object{"mode": "capture", "right": link, "fields": []string{"Дата"}, "match": "multiset"}, object{}},
 		{"analyze_query", object{"query": "ВЫБРАТЬ 42"}, object{}},
 		{"inspect_form", object{}, object{"limit": 0}},
-		{"get_background_jobs", object{"start": "2026-12-30", "end": "2026-12-31"}, object{}},
+		{"get_background_jobs", object{"start": "2026-12-30T00:00:00", "end": "2026-12-31T00:00:00", "method": "Пример.Метод"}, object{}},
 		{"explain_access", object{"metadata_object": "Справочник.Номенклатура", "roles_filter": []string{"ПолныеПрава"}, "rights_filter": []string{"Чтение"}}, object{}},
 		{"get_event_log", object{"levels": []string{"Error"}}, object{"levels": []string{"Unknown"}}},
 		{"get_object_by_link", object{"link": link}, object{"link": "bad"}},
@@ -227,6 +227,12 @@ func TestDVCFormReadDispatch(t *testing.T) {
 				}
 				for _, bad := range []object{tc.bad, {"request_id": "other"}} {
 					if got := catalogCall(t, c, tc.name, bad); got["success"] != false || !strings.HasPrefix(fmt.Sprint(got["error"]), "invalid_params") {
+						t.Fatal(tc.name, got)
+					}
+				}
+				if tc.name == "get_background_jobs" {
+					bad := object{"start": tc.good["start"], "end": tc.good["end"], "state": "failed"}
+					if got := catalogCall(t, c, tc.name, bad); got["error"] != "job_filter_required" || got["dispatched"] != false {
 						t.Fatal(tc.name, got)
 					}
 				}

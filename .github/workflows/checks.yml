@@ -25,6 +25,7 @@ jobs:
           go-version-file: go-proxy/go.mod
           cache-dependency-path: go-proxy/go.sum
       - run: go build ./...
+      - run: go test -count=1 -run '^(TestToolkitInventory|TestDiagnosticInputs|TestDVCFormReadDispatch|TestAgentFilePageSchemas|TestCatalogHighlightRectLimit)$' .
       - run: go test -count=1 -run '^(TestParity094FormReads|TestParity094HandlerSubstitution|TestParityOperationHandoffs|TestCatalogProfiles|TestParityServerHost|TestLegacyOperationReceipts)$' .
 
   go-tests:
