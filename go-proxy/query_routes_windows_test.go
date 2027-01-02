@@ -110,8 +110,12 @@ func exerciseQueryRoute(t *testing.T, route, protocol string) {
 				tool = entry
 			}
 		}
-		if tool == nil || catalogObject(t, tool.InputSchema)["properties"].(object)["result_format"] == nil {
-			t.Fatal("table option missing from tools/list")
+		if tool == nil {
+			t.Fatal("execute_query missing from tools/list")
+		}
+		format, _ := catalogObject(t, tool.InputSchema)["properties"].(object)["result_format"].(object)
+		if !reflect.DeepEqual(format["enum"], []any{"table", "auto"}) {
+			t.Fatal("query result formats missing from tools/list", format)
 		}
 	}
 	issued := map[string]int{}
@@ -227,6 +231,10 @@ func exerciseQueryRoute(t *testing.T, route, protocol string) {
 		!reflect.DeepEqual(table["diagnostics"], object{"execution_ms": json.Number("7")}) {
 		t.Fatal("bad table response", err, table)
 	}
+	args["result_format"] = "auto"
+	if got := call(args, body); !reflect.DeepEqual(got, table) {
+		t.Fatal("auto did not return the smaller table", got)
+	}
 	// The next call omits the option. Its parameter is the recovered object,
 	// not its numeric dictionary index or a copy of the input fixture.
 	delete(args, "result_format")
@@ -237,7 +245,10 @@ func exerciseQueryRoute(t *testing.T, route, protocol string) {
 	if got := call(args, legacy); !reflect.DeepEqual(got, legacy) {
 		t.Fatal("changed legacy result", got)
 	}
-	args["result_format"] = "table"
+	args["result_format"] = "auto"
+	if got := call(args, legacy); !reflect.DeepEqual(got, legacy) {
+		t.Fatal("auto enlarged the smaller JSON result", got)
+	}
 	if got := call(args, failure("denied")); !reflect.DeepEqual(got, failure("denied")) {
 		t.Fatal("changed error", got)
 	}
@@ -263,7 +274,7 @@ func checkQueryHistory(t *testing.T, history *callHistory, channel, protocol str
 	filter := url.Values{"channel": {channel}, "tool": {"execute_query"}}
 	waitParityHandoff(t, "query history", func() bool {
 		summary := readMonitor(t, history, "stats", filter)["totals"].(totals)
-		return summary.Count == 4 && summary.Active == 0
+		return summary.Count == len(issued)+1 && summary.Active == 0
 	})
 	calls := readMonitor(t, history, "log", filter)["calls"].([]callRecord)
 	for _, item := range calls {

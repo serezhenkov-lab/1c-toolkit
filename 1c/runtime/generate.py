@@ -198,6 +198,7 @@ def generate(text, is_form, runtime=RUNTIME, catalog=None):
     text = catalog_epf._replace(text, 'DIAGNOSTICS', diagnostic_code(runtime, diagnostics, is_form))
     directive = '&НаКлиентеНаСервереБезКонтекста\n' if is_form else ''
     text = catalog_epf._replace(text, 'QUERY TABLE', shared_bsl(runtime, 'query_table', directive))
+    text = catalog_epf._replace(text, 'RESULT FIELDS', shared_bsl(runtime, 'result_fields', directive))
     for name, source, group, directive, export in sources(runtime):
         start, stop = method_span(text, name)
         if is_form:

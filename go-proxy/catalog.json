@@ -141,9 +141,10 @@
         "result_format": {
           "type": "string",
           "enum": [
-            "table"
+            "table",
+            "auto"
           ],
-          "description": "Optional compact rows. For table v1 zip columns with each row. In ref_columns fields replace non-null indexes with the full reference before reuse. Check result_format for JSON fallback."
+          "description": "Use auto to return table v1 only when it is smaller in UTF-8 bytes. Use table to request it explicitly. Zip columns with each row. In ref_columns fields replace non-null indexes with the full reference before reuse. Check result_format for JSON fallback."
         }
       },
       "required": [
@@ -476,6 +477,29 @@
     "description": "Read 1C event log entries for recorded events and errors. For job runs use get_background_jobs when available. Use YYYY-MM-DDTHH:MM:SS. With a date filter and has_more=true, keep other filters and set start_date=last_date and same_second_offset=next_same_second_offset. Without a date filter do not assume pagination. For an object, object_description from execute_query takes priority over link, then legacy data. Use levels with Information, Warning, Error, Note. transaction_status accepts Committed, RolledBack, NotApplicable, Unfinished. Valid application values are ThinClient, WebClient, ThickClient, BackgroundJob, Designer, COMConnection, Server, WebService, HTTPService, ODataInterface, MobileAppClient, MobileAppServer, MobileAppBackgroundJob, MobileClient, MobileStandaloneServer, FileVariantBackgroundJob, FileVariantServerSide, WebSocket, FileVariantWebSocket, 1CV8C, 1CV8.",
     "inputSchema": {
       "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "date",
+              "level",
+              "event",
+              "comment",
+              "user",
+              "metadata",
+              "data_presentation",
+              "session",
+              "application",
+              "computer",
+              "transaction_status"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "description": "Return only these fields per record. Keep the date and offset cursor. Use metadata to verify object matches."
+        },
         "start_date": {
           "anyOf": [
             {
@@ -724,6 +748,18 @@
     "description": "Read one 1C object by e1cib/data/Type.Name?ref=<32 hex digits>, including attributes and tabular rows. For document flags, counts or movements prefer inspect_document when available. External links use e1cib/data/ВнешнийИсточникДанных.Source.Таблица.Table with ?ref=Value or named key fields such as ?ID=5&Type=A.",
     "inputSchema": {
       "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "description": "Select exact top-level attribute or tabular-section names. Keeps _type and _presentation when available. Check missing_fields."
+        },
         "link": {
           "title": "Link",
           "type": "string",
@@ -1609,12 +1645,18 @@
   },
   {
     "name": "get_operation",
-    "description": "Read status and result by operation_id on this channel without running code. Check status and result even if the lookup succeeds. Reconcile unknown outcomes before any further action.",
+    "description": "Read status and result by operation_id on this channel without running code. wait_timeout_ms up to 30000 waits for a known pending operation and returns its latest observed receipt. Check status and result even if the lookup succeeds. Reconcile unknown outcomes before any further action.",
     "inputSchema": {
       "properties": {
         "operation_id": {
           "title": "Operation Id",
           "type": "string"
+        },
+        "wait_timeout_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000,
+          "description": "Optional maximum journal wait in milliseconds. 0 reads it immediately. Waiting does not cancel the original operation."
         }
       },
       "required": [
@@ -1655,6 +1697,15 @@
             "status": {
               "type": "string",
               "description": "Operation state. A successful lookup may return failed or unknown."
+            },
+            "wait_result": {
+              "enum": [
+                "finished",
+                "unknown",
+                "timeout",
+                "cancelled"
+              ],
+              "description": "Outcome of an optional wait. Inspect status and result for the operation outcome."
             },
             "execution_outcome": {
               "type": "string",
@@ -1697,6 +1748,13 @@
     "description": "Run BSL with a durable request_id when you need to track the outcome across disconnects. Requires the operation journal and 1C permissions. Assign Результат instead of Возврат. No procedure or function declarations. Use server for database access or client for the UI. A wait timeout does not cancel execution. Read get_operation by operation_id or get_operation_by_request_id by request_id first. Reuse the same channel, key and payload for the same operation. Changed payload returns request_conflict. Results expire after 24 hours. Keys stay reserved. Never resubmit unknown work under a new key.",
     "inputSchema": {
       "properties": {
+        "error_details": {
+          "type": "string",
+          "enum": [
+            "summary"
+          ],
+          "description": "Omit expanded diagnostics from this reply when a stored execution failed. Read the full result with get_operation on the same channel."
+        },
         "request_id": {
           "title": "Request Id",
           "type": "string",
@@ -1740,6 +1798,9 @@
           "title": "Result",
           "type": "object",
           "properties": {
+            "error_details_omitted": {
+              "type": "boolean"
+            },
             "success": {
               "type": "boolean",
               "description": "Status lookup succeeded"

@@ -190,16 +190,16 @@ func (r *dvcRoute) mcpServer(names []string, generation string) *toolRegistratio
 			continue
 		}
 		def := r.h.index[name]
-		schema := object{"type": "object", "properties": object{}, "additionalProperties": false}
+		schema := discoveryInput(name)
 		var output any
 		description := "Read the DVC channel status"
 		if name == "list_channels" {
 			output = discoverySchema(name, true)
-			description = "Обзор выбранной привязки DVC в разрешённой области. Не перечисляет другие защищённые каналы и не обращается к 1С."
+			description = "Обзор выбранной привязки DVC. detail=compact сокращает список при известной базе и исправном канале. Не перечисляет другие защищённые каналы и не обращается к 1С."
 		}
 		if name == "get_channel_status" {
 			output = discoverySchema(name, true)
-			description = "Статус канала DVC из памяти GoProxy. Связь с транспортом, контакт формы, допуск, база и доступные сведения о версиях. Данные о компьютере зависят от разрешений монитора."
+			description = channelStatusDescription + " DVC отдельно показывает готовность транспорта и контакт формы."
 		}
 		if def != nil {
 			// Decode into a fresh object: Unmarshal merges map keys. Keeping
@@ -284,7 +284,7 @@ func (r *dvcRoute) invoke(ctx context.Context, name string, args object) object 
 // Authorization is binding-specific. Even explicit wildcard discovery
 // does not grant access to other DVC bindings. Do not copy raw status:
 // it may include an operation awaiting reconciliation.
-func (r *dvcRoute) directory() object {
+func (r *dvcRoute) directory(compact bool, generation string) object {
 	scope := r.h.discovery
 	if scope != nil && !slices.Contains(scope, r.name) && !(len(scope) == 1 && scope[0] == "*") {
 		return directoryResponse(0, nil, []object{})
@@ -295,6 +295,7 @@ func (r *dvcRoute) directory() object {
 	if r.active != nil {
 		seen, count = r.active.formSeen, 1
 	}
+	compact = compact && generation == r.active.generation() && r.canCompactStatusLocked() && compactChannel(r.discoveryStatusLocked())
 	r.mu.Unlock()
 	presence := formContact(seen, time.Now(), registrationTTL)
 	if count == 0 {
@@ -304,57 +305,37 @@ func (r *dvcRoute) directory() object {
 	if r.db == "" {
 		return directoryResponse(1, nil, []object{row})
 	}
-	return directoryResponse(1, map[string][]object{r.db: {row}}, []object{})
+	out := directoryResponse(1, map[string][]object{r.db: {row}}, []object{})
+	if compact && presence["state"] == "fresh" {
+		compactDirectory(out)
+	}
+	return out
 }
 
 func (r *dvcRoute) invokeOn(ctx context.Context, name string, args object, generation string) object {
 	if r.revoked.Load() {
 		return failure("consumer_changed")
 	}
-	if format, present := args["result_format"]; present {
-		if name != "execute_query" {
-			return inputFailure("invalid_params", "Use result_format only with execute_query.")
-		}
-		out, _ := presentQuery(format, args, func(raw object) (object, error) {
-			return r.invokeRaw(ctx, name, raw, generation), nil
-		})
-		return out
-	}
-	return r.invokeRaw(ctx, name, args, generation)
+	out, _ := presentResult(name, args, func(raw object) (object, error) {
+		return r.invokeRaw(ctx, name, raw, generation), nil
+	})
+	return out
 }
 
 func (r *dvcRoute) invokeRaw(ctx context.Context, name string, args object, generation string) object {
 	if name == "list_channels" {
-		if len(args) != 0 {
+		compact, _, ok := discoveryOptions(name, args)
+		if !ok {
 			return failure("invalid_params")
 		}
-		return r.directory()
+		return r.directory(compact, generation)
 	}
 	if name == "get_channel_status" {
-		if len(args) != 0 {
+		compact, wait, ok := discoveryOptions(name, args)
+		if !ok {
 			return failure("invalid_params")
 		}
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		row := r.statusLocked()
-		forms := []object{}
-		if r.active != nil {
-			f := object{"fresh": row["form_contact"].(object)["state"] == "fresh", "version_known": r.active.monitorFields["epf_version"] != nil}
-			for k, v := range r.active.monitorFields {
-				f[k] = v
-			}
-			registrationTime(f, r.active.registered, time.Now())
-			forms = append(forms, f)
-		}
-		row["instances"] = forms
-		row["session_count"] = len(forms)
-		row["last_transport"] = row["transport"]
-		row["current_transport"] = nil
-		if r.active != nil {
-			row["current_transport"] = row["transport"]
-		}
-		row["database_id"] = r.db
-		return row
+		return r.discoveryStatus(ctx, generation, compact, wait)
 	}
 	if name == "get_operation_by_request_id" {
 		out, err := lookupByRequestID(ctx, r.name, nil, r, args)
@@ -365,22 +346,15 @@ func (r *dvcRoute) invokeRaw(ctx context.Context, name string, args object, gene
 	}
 	if name == "get_operation" {
 		id, _ := args["operation_id"].(string)
-		if !dvcUUID(id) || len(args) != 1 {
+		_, hasWait := args["wait_timeout_ms"]
+		if !dvcUUID(id) || len(args) != 1 && (!hasWait || len(args) != 2) {
 			return failure("operation_not_found")
 		}
-		out := r.snapshotContext(ctx, id)
-		if out["error"] == "operation_not_found" {
-			j := r.linkedLocalJournalContext(ctx)
-			if j == nil {
-				return out
-			}
-			local, err := j.snapshotContext(ctx, r.name, id)
-			if err != nil {
-				return failure("operation_store_unavailable")
-			}
-			return local
+		wait, ok := statusWait(args)
+		if !ok {
+			return failure("invalid_wait_timeout")
 		}
-		return out
+		return r.getOperation(ctx, id, wait, generation)
 	}
 	// Controls and direct code use durable receipts, with no caller-supplied
 	// idempotency key or short wait. Never treat these calls as private reads.

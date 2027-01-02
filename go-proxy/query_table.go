@@ -10,8 +10,8 @@ import (
 // Presentation is local to this call. In particular it must never enter
 // the DVC fingerprint or reach a legacy executor.
 func presentQuery(format any, args object, run func(object) (object, error)) (object, error) {
-	if format != "table" {
-		return inputFailure("invalid_params", "Use result_format=table or omit result_format."), nil
+	if format != "table" && format != "auto" {
+		return inputFailure("invalid_params", "Use result_format=table or result_format=auto, or omit result_format."), nil
 	}
 	raw := maps.Clone(args)
 	delete(raw, "result_format")
@@ -19,13 +19,27 @@ func presentQuery(format any, args object, run func(object) (object, error)) (ob
 	if err != nil {
 		return out, err
 	}
+	if format == "auto" {
+		return autoQueryResult(out), nil
+	}
 	return compactQueryResult(out), nil
+}
+
+func autoQueryResult(out object) object {
+	return formatQueryTable(out, true)
 }
 
 // compactQueryResult works on decoded JSON. Keep the receipt and its nested
 // values independent of the client copy, including on the JSON fallback path.
 func compactQueryResult(out object) object {
+	return formatQueryTable(out, false)
+}
+
+func formatQueryTable(out object, onlySmaller bool) object {
 	if out["success"] != true || out["data"] == nil {
+		return out
+	}
+	if _, exists := out["result_format"]; exists && onlySmaller {
 		return out
 	}
 	result := make(object, len(out)+4)
@@ -35,6 +49,9 @@ func compactQueryResult(out object) object {
 		}
 	}
 	fallback := func(reason string) object {
+		if onlySmaller {
+			return out
+		}
 		result["result_format"] = "json"
 		result["format_reason"] = reason
 		result["data"] = cloneQueryValue(out["data"])
@@ -75,8 +92,18 @@ func compactQueryResult(out object) object {
 	result["columns"] = columns
 	result["data"] = data
 	refs := object{}
+	dictionaryDelta := 0
 	for j, name := range columns {
-		if entries := packQueryColumn(data, j, name, len(refs) == 0); entries != nil {
+		if entries, delta := packQueryColumn(data, j, name, len(refs) == 0); entries != nil {
+			refs[name] = entries
+			dictionaryDelta += delta
+		}
+	}
+	if onlySmaller && queryTableDelta(columns, len(rows))+dictionaryDelta >= 0 {
+		return out
+	}
+	for j, name := range columns {
+		if entries, exists := refs[name]; exists {
 			// Copy only the winning entries, not every repeated reference.
 			refs[name] = cloneQueryValue(entries)
 			continue
@@ -90,6 +117,18 @@ func compactQueryResult(out object) object {
 		result["ref_columns"] = refs
 	}
 	return result
+}
+
+// Compact JSON rows replace braces with brackets and omit "name": prefixes.
+// The array of column names contains the same quoted keys. Its
+// commas and brackets cost one byte more than the colons in a row.
+func queryTableDelta(columns []string, rows int) int {
+	names, _ := json.Marshal(columns)
+	delta := len(`,"result_format":"table","table_version":1,"columns":`) + len(names)
+	if len(columns) != 0 {
+		delta -= rows * (len(names) - 1)
+	}
+	return delta
 }
 
 func cloneQueryValue(v any) any {
@@ -144,7 +183,7 @@ func queryColumns(schema any, rows []any) ([]string, bool) {
 
 // Only cell values and the new dictionary member change the compact JSON
 // length. Count their exact delta without serializing the rest of the table.
-func packQueryColumn(data []any, column int, name string, first bool) []any {
+func packQueryColumn(data []any, column int, name string, first bool) ([]any, int) {
 	count := 0
 	for _, row := range data {
 		value := row.([]any)[column]
@@ -156,12 +195,12 @@ func packQueryColumn(data []any, column int, name string, first bool) []any {
 		_, kind := ref["ТипОбъекта"].(string)
 		_, label := ref["Представление"].(string)
 		if ref["_objectRef"] != true || !id || !kind || !label {
-			return nil
+			return nil, 0
 		}
 		count++
 	}
 	if count < 2 {
-		return nil
+		return nil, 0
 	}
 	key, _ := json.Marshal(name)
 	delta := len(key) + len(":[]")
@@ -181,7 +220,7 @@ func packQueryColumn(data []any, column int, name string, first bool) []any {
 		// Marshal sorts object keys recursively and retains json.Number text.
 		raw, err := json.Marshal(value)
 		if err != nil {
-			return nil
+			return nil, 0
 		}
 		index, found := seen[string(raw)]
 		if !found {
@@ -198,7 +237,7 @@ func packQueryColumn(data []any, column int, name string, first bool) []any {
 		delta += len(strconv.Itoa(index))
 	}
 	if delta >= 0 {
-		return nil
+		return nil, 0
 	}
 	for i, row := range data {
 		cells := row.([]any)
@@ -206,5 +245,5 @@ func packQueryColumn(data []any, column int, name string, first bool) []any {
 			cells[column] = indices[i]
 		}
 	}
-	return entries
+	return entries, delta
 }

@@ -26,6 +26,7 @@ jobs:
           cache-dependency-path: go-proxy/go.sum
       - run: go build ./...
       - run: go test -count=1 -run '^TestQueryTable' .
+      - run: go test -count=1 -run '^(TestQueryAutoResult|TestStatusOptions.*|TestCodeResult.*|TestResultFields.*)$' .
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'

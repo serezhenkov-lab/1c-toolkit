@@ -151,37 +151,29 @@ func (d *definition) prepare(args object) object {
 }
 
 func (d *definition) execute(ctx context.Context, l *lane, j *journal, args object) (object, error) {
-	if format, present := args["result_format"]; present {
-		if d.Name != "execute_query" {
-			return inputFailure("invalid_params", "Use result_format only with execute_query."), nil
-		}
-		return presentQuery(format, args, func(raw object) (object, error) {
-			return d.executeRaw(ctx, l, j, raw)
-		})
-	}
-	return d.executeRaw(ctx, l, j, args)
+	return presentResult(d.Name, args, func(raw object) (object, error) {
+		return d.executeRaw(ctx, l, j, raw)
+	})
 }
 
 func (d *definition) executeRaw(ctx context.Context, l *lane, j *journal, args object) (object, error) {
 	if args == nil {
 		args = object{}
 	}
+	var statusWaitTime time.Duration
+	if d.Name == "get_operation" {
+		var ok bool
+		statusWaitTime, ok = statusWait(args)
+		if !ok {
+			return failure("invalid_wait_timeout"), nil
+		}
+	}
 	if invalid := d.prepare(args); invalid != nil {
 		return invalid, nil
 	}
 	switch d.Name {
 	case "get_operation":
-		if j == nil || j.db == nil {
-			return failure("operation_store_unavailable"), nil
-		}
-		id := args["operation_id"].(string)
-		out, err := j.snapshotContext(ctx, l.name, id)
-		if err == nil && out["error"] == "operation_not_found" {
-			if r, _ := ctx.Value(protectedReader{}).(*dvcRoute); r != nil && r.name == l.name {
-				return r.snapshotContext(ctx, id), nil
-			}
-		}
-		return out, err
+		return l.getOperation(ctx, j, args["operation_id"].(string), statusWaitTime)
 	case "execute_code", "execute_code_operation":
 		code := strings.TrimSpace(args["code"].(string))
 		if code == "" {
@@ -363,6 +355,9 @@ func toolServerWithDebugger(l *lane, j *journal, index map[string]*definition, o
 				if !diagnostic && !allowed {
 					return asMCP(name, failure("tool_unavailable"))
 				}
+				if name == "get_operation" {
+					ctx = context.WithValue(ctx, operationWaitRouteKey{}, stamp)
+				}
 				if debug {
 					return sink.observe(ctx, call, next)
 				}
@@ -423,8 +418,8 @@ func toolServerWithDebugger(l *lane, j *journal, index map[string]*definition, o
 		}
 	})
 	diagnostics := map[string]string{
-		"get_channel_status": "Состояние выбранного канала, формы и совместимость версий. Не обращается к 1С.",
-		"list_channels":      "Доступные каналы GoProxy по базам. Показывает сведения из памяти, не переключает маршрут и не запускает команды 1С.",
+		"get_channel_status": channelStatusDescription,
+		"list_channels":      channelListDescription,
 	}
 	if l.fileChannel {
 		diagnostics["request_clock_probe"] = "Запросить новую пробу часов одной свободной формы файлового канала. Ожидание до 20 с, без выдачи прикладной команды."
@@ -432,11 +427,15 @@ func toolServerWithDebugger(l *lane, j *journal, index map[string]*definition, o
 	for name, description := range diagnostics {
 		server.AddTool(&mcp.Tool{
 			Name: name, Description: description,
-			InputSchema:  object{"type": "object", "properties": object{}, "additionalProperties": false},
+			InputSchema:  discoveryInput(name),
 			OutputSchema: discoverySchema(name, false),
 		}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			var args object
-			if len(req.Params.Arguments) > 0 && (json.Unmarshal(req.Params.Arguments, &args) != nil || args == nil || len(args) > 0) {
+			args := object{}
+			if raw := req.Params.Arguments; len(raw) != 0 && (!dvcJSON(raw) || dvcDecode(raw, &args) != nil || args == nil) {
+				return asMCP(name, failure("invalid_params"))
+			}
+			compact, wait, ok := discoveryOptions(name, args)
+			if !ok {
 				return asMCP(name, failure("invalid_params"))
 			}
 			l.mutex.Lock()
@@ -446,15 +445,15 @@ func toolServerWithDebugger(l *lane, j *journal, index map[string]*definition, o
 				return asMCP(name, failure("tool_unavailable"))
 			}
 			if name == "list_channels" {
-				return asMCP(name, overview.list(l))
+				return asMCP(name, overview.listWithDetail(l, compact))
 			}
 			if name == "request_clock_probe" {
 				return asMCP(name, l.requestClock(ctx))
 			}
-			l.mutex.Lock()
-			row := l.channelStatusLocked()
-			l.enrichFormsLocked(row["instances"].([]object), time.Now(), false)
-			l.mutex.Unlock()
+			row, err := l.discoveryStatus(ctx, stamp, compact, wait)
+			if err != nil {
+				return nil, err
+			}
 			return asMCP(name, row)
 		})
 	}
