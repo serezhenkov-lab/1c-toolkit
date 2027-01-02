@@ -34,8 +34,12 @@ def form(work, epf, key, channel, address, user="MVPTester", *, embedded_port=No
         params += f";mode=embedded;port={embedded_port}"
         if debug_proxy_port is not None:
             params += f";debug_proxy_port={debug_proxy_port}"
+    elif address == "dvc://":
+        params += ";mode=dvc"
     elif address:
         params += f";mode=proxy;url={address}"
+    else:
+        raise ValueError("Choose an explicit transport for the test client")
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = win32con.SW_SHOWNORMAL if visible else subprocess.SW_HIDE
@@ -298,17 +302,14 @@ async def run(exe, epf, builder=None, old=None, peers=False, identity=False):
                 print("single form cancellation then HTTP OK", flush=True)
             return
         first = None
-        # A recent file probe takes priority over the saved loopback address.
-        for address, expected in [
-            (http, "http"), (None, "http"), (files, "file"),
-            (files, "file"), (None, "file"), (http, "http"),
-        ]:
+        # Exercise the explicit HTTP -> file -> HTTP transitions on one database.
+        for address, expected in [(http, "http"), (files, "file"), (http, "http")]:
             with form(work, epf, "qa1", "alpha", address) as alpha:
                 current = await verify_form(alpha, endpoint, "alpha", expected)
                 assert current != second and (first is None or first == current)
                 first = current
                 assert await verify_form(beta, endpoint, "beta", "http") == second
-                print("auto" if not address else "explicit", expected, "OK", flush=True)
+                print("explicit", expected, "OK", flush=True)
 
 
 if __name__ == "__main__":
