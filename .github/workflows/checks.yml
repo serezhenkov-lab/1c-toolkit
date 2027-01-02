@@ -37,7 +37,14 @@ jobs:
           go test -count=1 -run '^TestToolkitInventory$' .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B ../tests/toolkit_eval/compare.py $env:TEST_TOOLKIT_CATALOG
-      - run: go test -count=1 -run '^(TestReportModes|TestDVCProtectReturnedReadAcrossRestart|TestDiagnosticInputs|TestDVCFormReadDispatch|TestAgentFilePageSchemas|TestCatalogHighlightRectLimit)$' .
+      - name: Check RDP report permissions
+        shell: pwsh
+        run: |
+          # The file broker requires local NTFS and rejects short paths like RUNNER~1.
+          $local = [Environment]::GetFolderPath('LocalApplicationData')
+          $env:TMP = $env:TEMP = Join-Path $local 'Temp'
+          go test -count=1 -run '^TestReportModes$' .
+      - run: go test -count=1 -run '^(TestDVCProtectReturnedReadAcrossRestart|TestDiagnosticInputs|TestDVCFormReadDispatch|TestAgentFilePageSchemas|TestCatalogHighlightRectLimit)$' .
       - run: go test -count=1 -run '^(TestParity094FormReads|TestParity094HandlerSubstitution|TestParityOperationHandoffs|TestCatalogProfiles|TestParityServerHost|TestLegacyOperationReceipts)$' .
 
   go-tests:
