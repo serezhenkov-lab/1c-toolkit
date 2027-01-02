@@ -36,7 +36,7 @@ func profileTools() []*mcp.Tool {
 		tool("pin", "Pin or unpin a channel profile. Unpin restores its original seven-day expiry.", object{"measurement_id": id, "pinned": object{"type": "boolean"}}, "measurement_id", "pinned"),
 		tool("delete", "Permanently delete a saved profile from this channel.", object{"measurement_id": id}, "measurement_id"),
 		tool("extend", "Extend the active measurement by timeout_seconds.", object{"measurement_id": id, "timeout_seconds": object{"type": "integer", "minimum": 1, "maximum": 86400}}, "measurement_id", "timeout_seconds"),
-		tool("recover", "Reclaim active measurement using the same private X-Toolkit-Profile-Key HTTP header.", object{"measurement_id": id}, "measurement_id"),
+		tool("recover", "Reclaim an active measurement before its deadline in a new MCP session. Use the original measurement_id and the same private X-Toolkit-Profile-Key HTTP header. Never put the key in arguments. Recovery does not extend the deadline.", object{"measurement_id": id}, "measurement_id"),
 		tool("compare", "Compare saved profiles for the same named scenario and infobase. Delta is after minus before.", object{"before_id": id, "after_id": id, "offset": offset, "limit": limit}, "before_id", "after_id"),
 	}
 }

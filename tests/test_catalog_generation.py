@@ -55,6 +55,22 @@ class CatalogGenerationTests(unittest.TestCase):
         gen.synchronize(check, self.form, self.obj, self.root / 'runtime',
                         source=self.source, go=self.go)
 
+    def test_description_shared_by_proxy_and_both_epf_modules(self):
+        catalog = gen.read_catalog(self.source)
+        query = next(t for t in catalog if t['name'] == 'execute_query')
+        query['description'] = 'Запрос с параметром "Код"'
+        self.source.write_text(json.dumps(catalog, ensure_ascii=False), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'form.bsl'):
+            self.sync(check=True)
+        self.sync()
+        self.sync(check=True)
+        proxy = {t['name']: t for t in gen.read_catalog(self.go)}
+        self.assertEqual(proxy['execute_query']['description'], query['description'])
+        for path, suffix in ((self.form, ''), (self.obj, ' Экспорт')):
+            text = path.read_text(encoding='utf-8-sig')
+            self.assertIn('Функция ОписаниеToolExecuteQuery()' + suffix +
+                          '\n\tВозврат "Запрос с параметром ""Код""";\nКонецФункции', text)
+
     def test_dvc_diagnostics_use_form_permissions_and_reach_dispatcher(self):
         form = self.form.read_text(encoding='utf-8-sig')
         offer = form.split('СведенияDVC.Вставить("form_reads_v1"', 1)[1].split('StartDvcWithDetails', 1)[0]

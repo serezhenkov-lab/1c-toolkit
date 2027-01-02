@@ -387,16 +387,16 @@ func measureTools() []*mcp.Tool {
 		return &mcp.Tool{Name: "debug_measure_" + name, Description: desc, InputSchema: object{"type": "object", "properties": props, "additionalProperties": false}}
 	}
 	return []*mcp.Tool{
-		tool("start", "Start a 1C line profile after debug_attach. Set include_server for both client and server.", object{"include_server": object{"type": "boolean"}, "timeout_seconds": object{"type": "integer", "minimum": 1, "maximum": 86400}, "scenario": object{"type": "string", "maxLength": 256}}),
-		tool("stop", "Stop profiling and return the slowest lines. Retry to collect missing targets.", object{}),
-		tool("results", "Read cached line metrics in ms. Default self_ms descending. Page with offset. Exclude the Toolkit object to focus on application code.", object{
+		tool("start", "Start line profiling after debug_attach with execution running and breakpoints cleared. From a client set include_server for both targets. Name the scenario for later comparison. Save measurement_id.", object{"include_server": object{"type": "boolean"}, "timeout_seconds": object{"type": "integer", "minimum": 1, "maximum": 86400}, "scenario": object{"type": "string", "maxLength": 256}}),
+		tool("stop", "Stop the identified profile and return slow lines. Check partial, reason and target packets. For delayed packets after a confirmed stop, repeat stop with the same measurement_id. Never replay the measured action. Reconcile an unknown stop first.", object{}),
+		tool("results", "Read line metrics in ms from the current profile or a saved measurement_id without stopping it. Default order is descending self_ms. Page with offset. Use exclude_object_id to omit Toolkit lines.", object{
 			"exclude_object_id": object{"type": "string", "format": "uuid"},
 			"limit":             object{"type": "integer", "minimum": 1, "maximum": 200}, "offset": object{"type": "integer", "minimum": 0},
 			"target_type": object{"type": "string", "enum": []string{"ManagedClient", "Client", "Server", "ServerEmulation"}},
 			"object_id":   object{"type": "string", "format": "uuid"}, "server_calls_only": object{"type": "boolean"},
 			"sort_by": object{"type": "string", "enum": []string{"total_ms", "self_ms", "count", "line"}},
 		}),
-		tool("clear", "Discard a stopped profile and release the extra server target.", object{}),
+		tool("clear", "Release the stopped profile from this session and its extra server target. Saved history remains. Use debug_measure_delete only for permanent removal.", object{}),
 	}
 }
 
