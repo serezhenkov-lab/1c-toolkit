@@ -26,7 +26,25 @@ jobs:
           cache-dependency-path: go-proxy/go.sum
       - run: go build ./...
       - run: go test -count=1 -run '^TestQueryTable' .
-      - run: go test -count=1 -run '^(TestToolkitInventory|TestDiagnosticInputs|TestDVCFormReadDispatch|TestAgentFilePageSchemas|TestCatalogHighlightRectLimit)$' .
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "jsonschema>=4.20,<5"
+      - name: Validate selection cases against the published tools
+        shell: pwsh
+        run: |
+          $env:TEST_TOOLKIT_CATALOG = Join-Path $env:RUNNER_TEMP 'toolkit-catalog.json'
+          go test -count=1 -run '^TestToolkitInventory$' .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B ../tests/toolkit_eval/compare.py $env:TEST_TOOLKIT_CATALOG
+      - name: Check RDP report permissions
+        shell: pwsh
+        run: |
+          # The file broker requires local NTFS and rejects short paths like RUNNER~1.
+          $local = [Environment]::GetFolderPath('LocalApplicationData')
+          $env:TMP = $env:TEMP = Join-Path $local 'Temp'
+          go test -count=1 -run '^TestReportModes$' .
+      - run: go test -count=1 -run '^(TestDVCProtectReturnedReadAcrossRestart|TestDiagnosticInputs|TestDVCFormReadDispatch|TestAgentFilePageSchemas|TestCatalogHighlightRectLimit)$' .
       - run: go test -count=1 -run '^(TestParity094FormReads|TestParity094HandlerSubstitution|TestParityOperationHandoffs|TestCatalogProfiles|TestParityServerHost|TestLegacyOperationReceipts)$' .
 
   go-tests:
