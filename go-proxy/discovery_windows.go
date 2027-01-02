@@ -60,7 +60,27 @@ func discoverySchema(name string, dvc bool) object {
 	}
 	success := object{"type": "object", "required": required, "properties": props}
 	failure := object{"type": "object", "required": []string{"success", "error"}, "properties": object{"success": object{"const": false}, "error": object{"type": "string"}}}
-	return object{"type": "object", "required": []string{"result"}, "properties": object{"result": object{"oneOf": []object{success, failure}}}}
+	variants := []object{success, failure}
+	if name == "get_channel_status" {
+		props["wait_result"] = object{"enum": []string{"ready", "blocked", "timeout", "cancelled"}}
+		compact := maps.Clone(props)
+		delete(compact, "instances")
+		delete(compact, "warnings")
+		delete(compact, "presence")
+		delete(compact, "proxy_capabilities")
+		compact["detail"] = object{"const": "compact"}
+		compact["database_id"] = object{"type": "string"}
+		compact["can_dispatch"] = object{"const": true}
+		compact["session_count"] = object{"const": 1}
+		compact["form_contact"] = object{"type": "object"}
+		compact["transport_contact"] = object{"type": "object"}
+		variants = append(variants, object{"type": "object", "properties": compact, "additionalProperties": false,
+			"required": []string{"success", "version", "proxy_version", "detail", "channel", "transport", "database_id",
+				"can_dispatch", "session_count", "form_contact", "transport_contact"}})
+	} else if name == "list_channels" {
+		props["detail"] = object{"const": "compact"}
+	}
+	return object{"type": "object", "required": []string{"result"}, "properties": object{"result": object{"oneOf": variants}}}
 }
 
 func (d *channelDirectory) snapshot(selected *lane) map[string]*lane {
@@ -82,13 +102,23 @@ func (d *channelDirectory) snapshot(selected *lane) map[string]*lane {
 }
 
 func (d *channelDirectory) list(selected *lane) object {
+	return d.listWithDetail(selected, false)
+}
+
+func (d *channelDirectory) listWithDetail(selected *lane, compact bool) object {
 	routes := d.snapshot(selected)
 	now := time.Now()
 	grouped := map[string][]object{}
 	ungrouped := []object{}
 	count := 0
 	for _, name := range slices.Sorted(maps.Keys(routes)) {
-		row, db := routes[name].summary(now)
+		l := routes[name]
+		l.mutex.Lock()
+		row, db := l.summaryLocked(now)
+		if compact && row != nil {
+			compact = db != "" && len(grouped[db]) == 0 && l.registration.route.current() && compactChannel(l.channelStatusLocked())
+		}
+		l.mutex.Unlock()
 		if row == nil {
 			continue
 		}
@@ -99,7 +129,11 @@ func (d *channelDirectory) list(selected *lane) object {
 			grouped[db] = append(grouped[db], row)
 		}
 	}
-	return directoryResponse(count, grouped, ungrouped)
+	out := directoryResponse(count, grouped, ungrouped)
+	if compact && count != 0 {
+		compactDirectory(out)
+	}
+	return out
 }
 
 func directoryResponse(count int, grouped map[string][]object, ungrouped []object) object {
@@ -130,6 +164,10 @@ func (l *lane) registrationLocked() string {
 func (l *lane) summary(now time.Time) (object, string) {
 	l.mutex.Lock()
 	defer l.mutex.Unlock()
+	return l.summaryLocked(now)
+}
+
+func (l *lane) summaryLocked(now time.Time) (object, string) {
 	kind := l.registrationLocked()
 	if l.retired || l.parked || l.host != nil || l.hostReleased || kind == "unregistered" || !l.registration.available(now) {
 		return nil, ""

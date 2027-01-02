@@ -127,6 +127,63 @@ func checkQueryRoundTrip(t *testing.T, source object) object {
 	return table
 }
 
+func TestQueryAutoResult(t *testing.T) {
+	const metadata = `,"columns":[],"result_format":"table","table_version":1`
+	sameSize := strings.Repeat("A", len(metadata)-4)
+	smallerByOne := "Я" + sameSize[1:]
+	twoRows := func(column string) object {
+		return object{"success": true, "data": []any{object{column: 0}, object{column: 1}}}
+	}
+	for _, tc := range []struct {
+		name   string
+		source object
+		table  bool
+	}{
+		{"empty", object{"success": true, "data": []any{}}, false},
+		{"small", object{"success": true, "data": []any{object{"Ответ": "0042"}}}, false},
+		{"equalSize", twoRows(sameSize), false},
+		{"oneByteSmaller", twoRows(smallerByOne), true},
+		{"largeRepeated", queryTableSample(1000, 1), true},
+		{"largeUnique", queryTableSample(1000, 1000), true},
+		{"inconsistent", object{"success": true, "data": []any{object{"Ответ": "0042"}, object{"Другое": 43}}}, false},
+		{"error", object{"success": false, "error": "query_failed", "data": []any{object{"Ответ": "0042"}}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.source["truncated"] = true
+			tc.source["diagnostics"] = object{"execution_ms": 7}
+			before := queryJSON(t, tc.source)
+			args := object{"query": "ВЫБРАТЬ 42 КАК Ответ", "result_format": "auto", "request_id": "read"}
+			var calls int
+			result, err := presentQuery(args["result_format"], args, func(raw object) (object, error) {
+				calls++
+				if _, exists := raw["result_format"]; exists || raw["request_id"] != "read" {
+					t.Fatal("presentation must be outside execution", raw)
+				}
+				return tc.source, nil
+			})
+			if err != nil || calls != 1 || args["result_format"] != "auto" || !bytes.Equal(before, queryJSON(t, tc.source)) {
+				t.Fatal("auto changed call arguments or source result", err, calls)
+			}
+			encoded := queryJSON(t, result)
+			t.Logf("%d → %d bytes", len(before), len(encoded))
+			if tc.name == "equalSize" && len(queryJSON(t, compactQueryResult(tc.source))) != len(before) {
+				t.Fatal("boundary fixture no longer has equal sizes")
+			}
+			if tc.name == "oneByteSmaller" && len(encoded) != len(before)-1 {
+				t.Fatal("UTF-8 boundary fixture no longer saves exactly one byte")
+			}
+			if tc.table {
+				expected := checkQueryRoundTrip(t, tc.source)
+				if len(encoded) >= len(before) || !bytes.Equal(encoded, queryJSON(t, expected)) {
+					t.Fatal("auto did not return the smaller table")
+				}
+			} else if !bytes.Equal(before, encoded) {
+				t.Fatal("auto did not return the original result")
+			}
+		})
+	}
+}
+
 func TestQueryTableRows(t *testing.T) {
 	schema := object{"columns": []any{object{"name": "я", "types": []any{"Строка"}}, object{"name": "A", "types": []any{"Число"}}}}
 	for _, tc := range []struct {
@@ -379,6 +436,18 @@ func BenchmarkQueryTable(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				compactQueryResult(source)
+			}
+		})
+	}
+}
+
+func BenchmarkQueryAuto(b *testing.B) {
+	for _, size := range [][2]int{{1, 1}, {2, 1}, {100, 1}, {1000, 1}, {1000, 1000}} {
+		b.Run(fmt.Sprintf("%d/%d", size[0], size[1]), func(b *testing.B) {
+			source := queryTableSample(size[0], size[1])
+			b.ReportAllocs()
+			for b.Loop() {
+				autoQueryResult(source)
 			}
 		})
 	}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -13,12 +15,14 @@ func TestQueryTableDVC(t *testing.T) {
 	readyDVC(t, h, w, gen)
 	r := h.routes[m.Channel]
 	for _, name := range []string{"execute_code", "get_metadata"} {
-		args := object{"result_format": "table"}
-		if v := r.invoke(t.Context(), name, args); v["dispatched"] != false {
-			t.Fatal(v)
-		}
-		if v, err := h.index[name].execute(t.Context(), nil, nil, args); err != nil || v["dispatched"] != false {
-			t.Fatal(v, err)
+		for _, format := range []string{"table", "auto"} {
+			args := object{"result_format": format}
+			if v := r.invoke(t.Context(), name, args); v["dispatched"] != false {
+				t.Fatal(v)
+			}
+			if v, err := h.index[name].execute(t.Context(), nil, nil, args); err != nil || v["dispatched"] != false {
+				t.Fatal(v, err)
+			}
 		}
 	}
 	const query = "ВЫБРАТЬ 42 КАК Ответ"
@@ -33,29 +37,57 @@ func TestQueryTableDVC(t *testing.T) {
 	dispatchCount(t, h.j, "SELECT count(*) FROM operations", 0)
 	done := make(chan object, 1)
 	a := args()
-	a["result_format"] = "table"
+	a["result_format"] = "auto"
 	go func() { done <- r.invoke(t.Context(), "execute_query", a) }()
 	req := receiveDVC(t, w, dRequest)
-	if _, ok := req["job"].(object)["params"].(object)["result_format"]; ok {
+	params := req["job"].(object)["params"].(object)
+	if _, ok := params["result_format"]; ok {
 		t.Fatal("presentation sent to EPF")
 	}
-	resultDVC(t, w, gen, req, "0042")
+	wantFP := digest(queryJSON(t, object{"tool": "execute_query", "params": params}))
+	if req["fp"] != wantFP {
+		t.Fatal("wrong execution fingerprint", req["fp"])
+	}
+	body := queryTableSample(4, 1)
+	body["id"], body["truncated"] = req["operation_id"], true
+	rawBody := queryJSON(t, body)
+	resp := keyDVC(req)
+	resp["generation"], resp["body"], resp["digest"] = gen, body, digest(rawBody)
+	sendDVC(t, w, dResult, resp)
+	ack := receiveDVC(t, w, dAck)
+	if ack["digest"] != resp["digest"] || ack["operation_id"] != req["operation_id"] || ack["generation"] != gen {
+		t.Fatal("wrong receipt acknowledgement", ack)
+	}
 	readyDVC(t, h, w, gen)
+	var auto object
 	select {
-	case v := <-done:
-		if v["result_format"] != "table" || v["data"].([]any)[0].([]any)[0] != "0042" {
-			t.Fatal(v)
-		}
+	case auto = <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("no reply")
 	}
+	delete(body, "id")
+	if !bytes.Equal(queryJSON(t, auto), queryJSON(t, checkQueryRoundTrip(t, body))) {
+		t.Fatal("first auto result differs from the table built from the executor reply", auto)
+	}
 	raw := r.invoke(t.Context(), "execute_query", args())
-	if raw["result_format"] != nil || raw["data"].([]any)[0].(object)["Ответ"] != "0042" {
+	if raw["result_format"] != nil || !reflect.DeepEqual(raw["data"], body["data"]) || raw["truncated"] != true {
 		t.Fatal(raw)
 	}
-	again := r.invoke(t.Context(), "execute_query", a)
-	if again["result_format"] != "table" || again["data"].([]any)[0].([]any)[0] != "0042" {
-		t.Fatal(again)
+	rawTable := queryJSON(t, checkQueryRoundTrip(t, raw))
+	a["result_format"] = "table"
+	if got := r.invoke(t.Context(), "execute_query", a); !bytes.Equal(queryJSON(t, got), rawTable) {
+		t.Fatal("table replay changed", got)
+	}
+	a["result_format"] = "auto"
+	if got := r.invoke(t.Context(), "execute_query", a); !bytes.Equal(queryJSON(t, got), rawTable) {
+		t.Fatal("auto replay changed", got)
+	}
+	var storedBody, storedFP string
+	if err := h.j.db.QueryRow("SELECT result, fingerprint FROM operations WHERE id=?", req["operation_id"]).Scan(&storedBody, &storedFP); err != nil {
+		t.Fatal(err)
+	}
+	if storedBody != string(rawBody) || storedFP != wantFP {
+		t.Fatal("receipt or execution fingerprint changed after replay")
 	}
 	a["query"] = "ВЫБРАТЬ 43 КАК Ответ"
 	if v := r.invoke(t.Context(), "execute_query", a); v["error"] != "request_conflict" {

@@ -36,11 +36,12 @@ class CatalogProfilesTests(unittest.TestCase):
         schema = owners[0]['inputSchema']
         self.assertNotIn('result_format', schema['required'])
         option = schema['properties']['result_format']
-        self.assertEqual(option['enum'], ['table'])
+        self.assertEqual(option['enum'], ['table', 'auto'])
         self.assertNotIn('default', option)
         for module in (EPF / 'Ext/ObjectModule.bsl', EPF / 'Forms/Форма/Ext/Form/Module.bsl'):
             query = self.declaration(module, r'Функция СхемаExecuteQuery\(\)(.*?)КонецФункции')
             self.assertIn('Форматы.Добавить("table")', query)
+            self.assertIn('Форматы.Добавить("auto")', query)
             self.assertIn('Свойства.Вставить("result_format"', query)
 
     def declaration(self, path, pattern):
