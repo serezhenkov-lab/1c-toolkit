@@ -38,6 +38,8 @@ jobs:
           go test -count=1 -run '^TestToolkitInventory$' .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B ../tests/toolkit_eval/compare.py $env:TEST_TOOLKIT_CATALOG
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B ../tests/toolkit_eval/response_compare.py $env:TEST_TOOLKIT_CATALOG
       - name: Check RDP report permissions
         shell: pwsh
         run: |
